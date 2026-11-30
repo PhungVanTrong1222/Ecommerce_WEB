@@ -4,7 +4,11 @@ namespace App\Modules\Order\Services;
 
 use App\Modules\Catalog\Repositories\InventoryRepository;
 use App\Modules\Order\Repositories\OrderRepository;
+use App\Modules\Order\Repositories\OrderStatusHistoryRepository;
 use App\Modules\Payment\Repositories\PaymentRepository;
+use App\Modules\Payment\Services\VietQrService;
+use App\Shared\Database\SqlServerRetry;
+use App\Shared\Database\TechShopProcedureGateway;
 use App\Shared\Exceptions\BusinessException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -26,7 +30,10 @@ class OrderService
     public function __construct(
         protected OrderRepository $orderRepository,
         protected InventoryRepository $inventoryRepository,
-        protected PaymentRepository $paymentRepository
+        protected PaymentRepository $paymentRepository,
+        protected OrderStatusHistoryRepository $orderStatusHistoryRepository,
+        protected VietQrService $vietQrService,
+        protected TechShopProcedureGateway $procedureGateway
     ) {}
 
     /**
@@ -76,12 +83,20 @@ class OrderService
         }, $items);
 
         $payment = $this->paymentRepository->findPaymentByOrderId((int) $order->id);
+        $paymentInstructions = $payment
+            && $payment->method === 'VietQR'
+            && $payment->status === 'Pending'
+            && $this->vietQrService->isConfigured()
+            ? $this->vietQrService->buildInstructions($order->order_number, (float) $payment->amount)
+            : null;
 
         return [
             'id' => (string) $order->id,
             'order_number' => $order->order_number,
             'status' => $order->status,
             'subtotal' => (float) $order->subtotal,
+            'voucher_code' => $order->voucher_code,
+            'discount_amount' => (float) $order->discount_amount,
             'shipping_fee' => (float) $order->shipping_fee,
             'total_amount' => (float) $order->total_amount,
             'shipping_address' => json_decode($order->shipping_address_snapshot, true),
@@ -99,6 +114,7 @@ class OrderService
                 'amount' => (float) $payment->amount,
                 'paid_at' => $payment->paid_at,
             ] : null,
+            'payment_instructions' => $paymentInstructions,
         ];
     }
 
@@ -107,7 +123,17 @@ class OrderService
      */
     public function cancelUserOrder(int $userId, string $orderNumber, ?string $reason = null): array
     {
-        return DB::transaction(function () use ($userId, $orderNumber, $reason) {
+        if ($this->procedureGateway->isEnabled()) {
+            $result = $this->procedureGateway->cancelOrder($orderNumber, $userId, false, $reason);
+
+            return [
+                'order_number' => (string) $result->OrderNumber,
+                'status' => (string) $result->OrderStatus,
+                'cancelled_at' => (string) $result->CancelledAt,
+            ];
+        }
+
+        return SqlServerRetry::run(fn () => DB::transaction(function () use ($userId, $orderNumber, $reason) {
             // Khóa dòng order chống race condition với IPN hoặc cron Expiry
             $order = $this->orderRepository->findUserOrderByNumberForUpdate($userId, $orderNumber);
             if (!$order) {
@@ -156,20 +182,30 @@ class OrderService
                 $this->paymentRepository->cancelPendingAttempts((int) $payment->id);
             }
 
-            // 4. Hoàn lại tồn kho cho từng item
-            $items = $this->orderRepository->getOrderItems((int) $order->id);
+            // 4. Hoàn lại tồn kho theo thứ tự VariantId ASC (Lock Ordering chống Deadlock DL-02)
+            $items = $this->orderRepository->getOrderItems((int) $order->id)->sortBy('variant_id');
             foreach ($items as $item) {
                 if ($item->variant_id !== null) {
                     $this->inventoryRepository->increment((int) $item->variant_id, (int) $item->quantity);
                 }
             }
 
+            $this->orderStatusHistoryRepository->create([
+                'order_id' => (int) $order->id,
+                'actor_user_id' => $userId,
+                'from_status' => 'Pending',
+                'to_status' => 'Cancelled',
+                'action' => 'customer_cancelled',
+                'reason' => $reason !== null ? trim($reason) : null,
+                'created_at' => $now,
+            ]);
+
             return [
                 'order_number' => $order->order_number,
                 'status' => 'Cancelled',
                 'cancelled_at' => $now,
             ];
-        });
+        }));
     }
 
     /**
@@ -226,12 +262,33 @@ class OrderService
             if (isset($attArr['payment_id'])) $attArr['payment_id'] = (string) $attArr['payment_id'];
             return $attArr;
         }, $rawAttempts);
+        $statusHistory = $this->orderStatusHistoryRepository
+            ->getByOrderId((int) $order->id)
+            ->map(function ($event) {
+                return [
+                    'id' => (string) $event->id,
+                    'order_id' => (string) $event->order_id,
+                    'from_status' => $event->from_status,
+                    'to_status' => $event->to_status,
+                    'action' => $event->action,
+                    'reason' => $event->reason,
+                    'created_at' => $event->created_at,
+                    'actor' => $event->actor_user_id !== null ? [
+                        'id' => (string) $event->actor_user_id,
+                        'fullname' => $event->actor_fullname,
+                        'email' => $event->actor_email,
+                    ] : null,
+                ];
+            })
+            ->all();
 
         return [
             'id' => (string) $order->id,
             'order_number' => $order->order_number,
             'status' => $order->status,
             'subtotal' => (float) $order->subtotal,
+            'voucher_code' => $order->voucher_code,
+            'discount_amount' => (float) $order->discount_amount,
             'shipping_fee' => (float) $order->shipping_fee,
             'total_amount' => (float) $order->total_amount,
             'shipping_address' => json_decode($order->shipping_address_snapshot, true),
@@ -256,20 +313,29 @@ class OrderService
                 'paid_at' => $payment->paid_at,
                 'attempts' => $formattedAttempts,
             ] : null,
+            'status_history' => $statusHistory,
         ];
     }
 
     /**
      * Admin cập nhật trạng thái đơn hàng theo state machine
      */
-    public function updateOrderStatus(string $orderNumber, string $newStatus): array
+    public function updateOrderStatus(
+        string $orderNumber,
+        string $newStatus,
+        ?int $actorUserId = null,
+        ?string $reason = null
+    ): array
     {
-        return DB::transaction(function () use ($orderNumber, $newStatus) {
+        return SqlServerRetry::run(fn () => DB::transaction(function () use ($orderNumber, $newStatus, $actorUserId, $reason) {
             $order = $this->orderRepository->findOrderByNumberForUpdate($orderNumber);
             if (!$order) {
                 throw new BusinessException('RESOURCE_NOT_FOUND', 'Không tìm thấy đơn hàng', 404);
             }
 
+            // Luôn khóa payment ngay sau order để đồng bộ lock order -> payment
+            // với các thao tác đối soát VietQR và tránh hai luồng xử lý cùng một đơn.
+            $payment = $this->paymentRepository->findPaymentByOrderIdForUpdate((int) $order->id);
             $currentStatus = $order->status;
             $allowedNext = self::STATUS_TRANSITIONS[$currentStatus] ?? [];
 
@@ -281,21 +347,59 @@ class OrderService
                 );
             }
 
+            // VietQR chỉ được xác nhận hoặc hủy qua PaymentService. API trạng thái
+            // chung không được bỏ qua bước đối soát và nghiệp vụ hoàn kho của payment.
+            if ($payment && $payment->method === 'VietQR' && $payment->status === 'Pending') {
+                if ($newStatus === 'Confirmed') {
+                    throw new BusinessException(
+                        'VIETQR_REQUIRES_PAYMENT_CONFIRMATION',
+                        'Đơn VietQR đang chờ thanh toán phải được xác nhận từ màn hình quản lý thanh toán',
+                        409
+                    );
+                }
+
+                if ($newStatus === 'Cancelled') {
+                    throw new BusinessException(
+                        'VIETQR_REQUIRES_PAYMENT_ACTION',
+                        'Đơn VietQR đang chờ thanh toán phải được hủy từ màn hình quản lý thanh toán',
+                        409
+                    );
+                }
+            }
+
+            // Chưa có nghiệp vụ refund, vì vậy tuyệt đối không cho hủy đơn đã thanh toán
+            // qua luồng trạng thái thông thường để tránh tồn kho và dòng tiền bị lệch nhau.
+            if ($newStatus === 'Cancelled' && $payment && $payment->status === 'Paid') {
+                throw new BusinessException(
+                    'ORDER_ALREADY_PAID',
+                    'Đơn hàng đã thanh toán không thể hủy qua luồng quản lý đơn hàng',
+                    409
+                );
+            }
+
             $now = Carbon::now('UTC')->format('Y-m-d H:i:s.u');
+            $cancelReason = $newStatus === 'Cancelled' && $reason !== null && trim($reason) !== ''
+                ? trim($reason)
+                : null;
+            $note = null;
+
+            if ($cancelReason !== null) {
+                $cancelNote = "Admin hủy đơn: {$cancelReason}";
+                $note = $order->note ? "{$order->note} | {$cancelNote}" : $cancelNote;
+            }
 
             // Cập nhật trạng thái order
-            $this->orderRepository->updateOrderStatus((int) $order->id, $newStatus);
+            $this->orderRepository->updateOrderStatus((int) $order->id, $newStatus, $note);
 
-            // Nếu hủy đơn: hoàn lại tồn kho và cập nhật payment
+            // Nếu hủy đơn: hoàn lại tồn kho theo VariantId ASC và cập nhật payment
             if ($newStatus === 'Cancelled') {
-                $items = $this->orderRepository->getOrderItems((int) $order->id);
+                $items = $this->orderRepository->getOrderItems((int) $order->id)->sortBy('variant_id');
                 foreach ($items as $item) {
                     if ($item->variant_id !== null) {
                         $this->inventoryRepository->increment((int) $item->variant_id, (int) $item->quantity);
                     }
                 }
 
-                $payment = $this->paymentRepository->findPaymentByOrderIdForUpdate((int) $order->id);
                 if ($payment && $payment->status !== 'Paid') {
                     $this->paymentRepository->updatePayment((int) $payment->id, [
                         'status' => 'Cancelled',
@@ -306,69 +410,24 @@ class OrderService
                 }
             }
 
+            $this->orderStatusHistoryRepository->create([
+                'order_id' => (int) $order->id,
+                'actor_user_id' => $actorUserId,
+                'from_status' => $currentStatus,
+                'to_status' => $newStatus,
+                'action' => 'admin_status_updated',
+                'reason' => $cancelReason,
+                'created_at' => $now,
+            ]);
+
             return [
                 'order_number' => $order->order_number,
                 'previous_status' => $currentStatus,
                 'status' => $newStatus,
+                'reason' => $cancelReason,
                 'updated_at' => $now,
             ];
-        });
+        }));
     }
 
-    /**
-     * Scheduled Job: Hủy các đơn hàng VNPay quá hạn thanh toán
-     */
-    public function expireUnpaidOrders(): int
-    {
-        $expiredOrders = $this->orderRepository->findExpiredUnpaidOrders();
-        $expiredCount = 0;
-
-        foreach ($expiredOrders as $expOrder) {
-            $handled = DB::transaction(function () use ($expOrder) {
-                $order = $this->orderRepository->findOrderByIdForUpdate((int) $expOrder->id);
-                if (!$order || $order->status !== 'Pending') {
-                    return false;
-                }
-
-                $payment = $this->paymentRepository->findPaymentByOrderIdForUpdate((int) $order->id);
-                if ($payment && $payment->status === 'Paid') {
-                    // IPN vừa cập nhật thành công, bỏ qua không hủy
-                    return false;
-                }
-
-                $now = Carbon::now('UTC')->format('Y-m-d H:i:s.u');
-
-                // 1. Cập nhật order sang Cancelled
-                $expireNote = "Đơn hàng tự động hủy do quá hạn thanh toán VNPay (15 phút)";
-                $note = $order->note ? "{$order->note} | {$expireNote}" : $expireNote;
-                $this->orderRepository->updateOrderStatus((int) $order->id, 'Cancelled', $note);
-
-                // 2. Cập nhật payment sang Cancelled
-                if ($payment) {
-                    $this->paymentRepository->updatePayment((int) $payment->id, [
-                        'status' => 'Cancelled',
-                        'updated_at' => $now,
-                    ]);
-
-                    $this->paymentRepository->cancelPendingAttempts((int) $payment->id);
-                }
-
-                // 3. Hoàn lại tồn kho
-                $items = $this->orderRepository->getOrderItems((int) $order->id);
-                foreach ($items as $item) {
-                    if ($item->variant_id !== null) {
-                        $this->inventoryRepository->increment((int) $item->variant_id, (int) $item->quantity);
-                    }
-                }
-
-                return true;
-            });
-
-            if ($handled) {
-                $expiredCount++;
-            }
-        }
-
-        return $expiredCount;
-    }
 }

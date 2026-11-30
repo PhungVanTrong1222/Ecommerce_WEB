@@ -42,7 +42,7 @@
                     <select id="orderPaymentMethodFilter" class="form-select">
                         <option value="">Tất cả phương thức TT</option>
                         <option value="COD">Thanh toán khi nhận hàng (COD)</option>
-                        <option value="VNPay">Cổng VNPay (ATM / QR / Thẻ)</option>
+                        <option value="VietQR">Chuyển khoản VietQR</option>
                     </select>
                 </div>
                 <div class="col-md-2 text-end">
@@ -88,7 +88,7 @@
 
 <!-- Modal Chi tiết & Chuyển trạng thái Đơn hàng -->
 <div class="modal fade" id="modalOrderDetail" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-dialog modal-xl modal-fullscreen-lg-down modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow">
             <div class="modal-header bg-dark text-white">
                 <h5 class="modal-title fw-bold" id="orderModalTitle">
@@ -107,6 +107,32 @@
                     <!-- Các nút chuyển trạng thái theo State Machine do JS sinh ra -->
                 </div>
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" id="btnBottomCloseOrder">Đóng</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal yêu cầu lý do khi admin hủy đơn COD chưa thanh toán -->
+<div class="modal fade" id="cancelAdminOrderModal" tabindex="-1" aria-labelledby="cancelAdminOrderModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title fw-bold text-danger" id="cancelAdminOrderModalLabel">
+                    <i class="fas fa-triangle-exclamation me-1"></i> Xác nhận hủy đơn hàng
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted small">Thao tác này sẽ hủy đơn và hoàn lại tồn kho. Vui lòng ghi rõ lý do để lưu vào lịch sử xử lý.</p>
+                <label for="cancelAdminOrderReason" class="form-label fw-semibold">Lý do hủy <span class="text-danger">*</span></label>
+                <textarea id="cancelAdminOrderReason" class="form-control" rows="3" maxlength="500" placeholder="Ví dụ: Khách yêu cầu hủy trước khi giao"></textarea>
+                <div class="invalid-feedback">Vui lòng nhập lý do hủy đơn.</div>
+            </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Quay lại</button>
+                <button type="button" class="btn btn-danger" id="btnConfirmAdminCancel">
+                    <i class="fas fa-ban me-1"></i> Xác nhận hủy đơn
+                </button>
             </div>
         </div>
     </div>

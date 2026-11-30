@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
 
     <!-- Storefront Design System CSS -->
-    <link rel="stylesheet" href="/assets/css/style.css?v=2.2">
+    <link rel="stylesheet" href="/assets/css/style.css">
 
     @stack('styles')
 </head>
@@ -34,13 +34,19 @@
             <i class="fa-solid fa-bolt"></i> Tech<span>Shop</span>
         </a>
 
+        <button type="button" class="header-category-toggle" id="headerCategoryToggle" aria-expanded="false" aria-controls="headerCategoryPanel">
+            <i class="fa-solid fa-bars" aria-hidden="true"></i>
+            <span>Danh mục</span>
+        </button>
+
         <!-- Form tìm kiếm chuẩn có nút bấm submit -->
         <form class="search-bar" action="/products" method="GET">
             <i class="fa-solid fa-magnifying-glass search-icon"></i>
-            <input type="text" name="q" placeholder="Tìm kiếm điện thoại, laptop, phụ kiện..." value="{{ request('q') }}" autocomplete="off">
+            <input id="header-search-input" type="text" name="q" placeholder="Tìm kiếm điện thoại, laptop, phụ kiện..." value="{{ request('q') }}" autocomplete="off" aria-autocomplete="list" aria-controls="header-ai-suggestions">
             <button type="submit" class="search-submit-btn" aria-label="Tìm kiếm">
                 <i class="fa-solid fa-magnifying-glass"></i>
             </button>
+            <div id="header-ai-suggestions" class="header-ai-suggestions" hidden aria-label="Gợi ý sản phẩm thông minh"></div>
         </form>
 
         <div class="header-actions">
@@ -58,14 +64,44 @@
         </div>
     </div>
 
-    <!-- Navigation Menu Danh mục -->
-    <div class="header-nav">
+    <!-- Bảng danh mục chỉ mở khi khách cần điều hướng. -->
+    <div class="header-category-panel" id="headerCategoryPanel" hidden>
         <div class="container">
-            <ul id="headerCategoryNav" class="nav-list">
-                <li class="active"><a href="/"><i class="fa-solid fa-house me-1"></i> Trang chủ</a></li>
-                <li><a href="/products">Tất cả sản phẩm</a></li>
-                <!-- Danh mục sẽ được tải động qua CatalogService -->
-            </ul>
+            <div class="category-mega-surface">
+                <section class="category-mega-main" aria-labelledby="headerCategoryTitle">
+                    <div class="category-mega-heading">
+                        <p class="category-mega-eyebrow">TechShop</p>
+                        <h2 id="headerCategoryTitle">Danh mục sản phẩm</h2>
+                    </div>
+                    <div class="category-menu-list" id="headerCategoryMenu" aria-live="polite">
+                        <a class="category-menu-link" href="/products">
+                            <span class="category-menu-icon"><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i></span>
+                            <span>Tất cả sản phẩm</span>
+                            <i class="fa-solid fa-arrow-right category-menu-arrow" aria-hidden="true"></i>
+                        </a>
+                    </div>
+                </section>
+
+                <aside class="category-mega-explore" aria-labelledby="headerExploreTitle">
+                    <p class="category-mega-eyebrow">Khám phá nhanh</p>
+                    <h2 id="headerExploreTitle">Mua sắm theo nhu cầu</h2>
+                    <a href="/products?on_sale=1" class="category-feature-link category-feature-sale">
+                        <i class="fa-solid fa-fire" aria-hidden="true"></i>
+                        <span><strong>Ưu đãi đang diễn ra</strong><small>Xem sản phẩm có giảm giá</small></span>
+                        <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                    </a>
+                    <a href="/products" class="category-feature-link">
+                        <i class="fa-solid fa-sparkles" aria-hidden="true"></i>
+                        <span><strong>Khám phá sản phẩm</strong><small>Xem toàn bộ catalog hiện có</small></span>
+                        <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                    </a>
+                    <a href="/cart" class="category-feature-link">
+                        <i class="fa-solid fa-cart-shopping" aria-hidden="true"></i>
+                        <span><strong>Giỏ hàng của bạn</strong><small>Tiếp tục đơn hàng đang chọn</small></span>
+                        <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                    </a>
+                </aside>
+            </div>
         </div>
     </div>
 </header>
@@ -100,7 +136,7 @@
                     <li><a href="#">Hướng dẫn mua hàng online</a></li>
                     <li><a href="#">Chính sách đổi trả & hoàn tiền</a></li>
                     <li><a href="#">Chính sách bảo hành</a></li>
-                    <li><a href="#">Phương thức thanh toán VNPay / COD</a></li>
+                    <li><a href="#">Phương thức thanh toán COD / VietQR</a></li>
                 </ul>
             </div>
             <div class="footer-col">
@@ -138,11 +174,12 @@
 <script src="/assets/js/services/authService.js"></script>
 <script src="/assets/js/services/catalogService.js"></script>
 <script src="/assets/js/services/cartService.js"></script>
+<script src="/assets/js/services/favoriteService.js"></script>
 <script src="/assets/js/services/orderService.js"></script>
-<script src="/assets/js/services/paymentService.js"></script>
 
 <!-- App Auth & Header Init -->
 <script src="/assets/js/core/auth.js"></script>
+<script src="/assets/js/core/search-recommendations.js"></script>
 
 @stack('scripts')
 </body>

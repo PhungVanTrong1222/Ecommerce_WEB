@@ -40,11 +40,13 @@ class InventoryRepository
      */
     public function adjust(int $variantId, int $delta): int
     {
+        $now = Carbon::now('UTC')->format('Y-m-d H:i:s.u');
+
         return DB::affectingStatement(
-            "UPDATE inventory 
-             SET quantity = quantity + ?, updated_at = SYSUTCDATETIME() 
-             WHERE variant_id = ? AND quantity + ? >= 0",
-            [$delta, $variantId, $delta]
+            'UPDATE inventory
+             SET quantity = quantity + ?, updated_at = ?
+             WHERE variant_id = ? AND quantity + ? >= 0',
+            [$delta, $now, $variantId, $delta]
         );
     }
 
@@ -53,11 +55,13 @@ class InventoryRepository
      */
     public function decrement(int $variantId, int $qty): bool
     {
+        $now = Carbon::now('UTC')->format('Y-m-d H:i:s.u');
+
         $affected = DB::affectingStatement(
-            "UPDATE inventory 
-             SET quantity = quantity - ?, updated_at = SYSUTCDATETIME() 
-             WHERE variant_id = ? AND quantity >= ?",
-            [$qty, $variantId, $qty]
+            'UPDATE inventory
+             SET quantity = quantity - ?, updated_at = ?
+             WHERE variant_id = ? AND quantity >= ?',
+            [$qty, $now, $variantId, $qty]
         );
 
         return $affected === 1;
@@ -68,11 +72,13 @@ class InventoryRepository
      */
     public function increment(int $variantId, int $qty): void
     {
+        $now = Carbon::now('UTC')->format('Y-m-d H:i:s.u');
+
         DB::affectingStatement(
-            "UPDATE inventory 
-             SET quantity = quantity + ?, updated_at = SYSUTCDATETIME() 
-             WHERE variant_id = ?",
-            [$qty, $variantId]
+            'UPDATE inventory
+             SET quantity = quantity + ?, updated_at = ?
+             WHERE variant_id = ?',
+            [$qty, $now, $variantId]
         );
     }
 

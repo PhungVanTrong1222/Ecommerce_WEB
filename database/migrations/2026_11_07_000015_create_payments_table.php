@@ -18,12 +18,12 @@ return new class extends Migration
             $table->string('method', 20);
             $table->string('status', 20)->default('Pending');
             $table->decimal('amount', 18, 2);
-            $table->dateTime('paid_at', 7)->nullable();
-            $table->dateTime('created_at', 7);
-            $table->dateTime('updated_at', 7);
+            $table->dateTime('paid_at', 6)->nullable();
+            $table->dateTime('created_at', 6);
+            $table->dateTime('updated_at', 6);
         });
 
-        DB::statement("ALTER TABLE payments ADD CONSTRAINT chk_payments_method CHECK (method IN ('COD','VNPay'))");
+        DB::statement("ALTER TABLE payments ADD CONSTRAINT chk_payments_method CHECK (method IN ('COD','VietQR'))");
         DB::statement("ALTER TABLE payments ADD CONSTRAINT chk_payments_status CHECK (status IN ('Pending','Processing','Paid','Failed','Cancelled'))");
     }
 

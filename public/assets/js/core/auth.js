@@ -50,6 +50,8 @@
             }
 
             initPromise = (async () => {
+                this.initCategoryMenu();
+
                 await Promise.allSettled([
                     (async () => {
                         try {
@@ -108,6 +110,9 @@
                             </a>
                             <a href="/account?tab=orders" class="dropdown-item-link">
                                 <i class="fa-solid fa-box-archive"></i> Đơn mua của tôi
+                            </a>
+                            <a href="/favorites" class="dropdown-item-link">
+                                <i class="fa-regular fa-heart"></i> Sản phẩm yêu thích
                             </a>
                             ${isAdmin ? `
                             <a href="/admin" class="dropdown-item-link admin-entry-link">
@@ -195,49 +200,87 @@
         },
 
         /**
-         * Nạp danh mục động vào menu header (#headerCategoryNav) nếu tồn tại
+         * Khởi tạo bảng Danh mục ở header. Menu chỉ mở khi người dùng bấm,
+         * giúp header gọn trên mọi kích thước màn hình.
+         */
+        initCategoryMenu: function () {
+            const toggle = document.getElementById('headerCategoryToggle');
+            const panel = document.getElementById('headerCategoryPanel');
+            if (!toggle || !panel) return;
+
+            const closeMenu = () => {
+                panel.hidden = true;
+                toggle.setAttribute('aria-expanded', 'false');
+            };
+
+            toggle.addEventListener('click', (event) => {
+                event.stopPropagation();
+                const willOpen = panel.hidden;
+                panel.hidden = !willOpen;
+                toggle.setAttribute('aria-expanded', String(willOpen));
+            });
+
+            panel.addEventListener('click', (event) => {
+                if (event.target.closest('a')) closeMenu();
+            });
+
+            document.addEventListener('click', (event) => {
+                if (!panel.hidden && !panel.contains(event.target) && !toggle.contains(event.target)) {
+                    closeMenu();
+                }
+            });
+
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape' && !panel.hidden) {
+                    closeMenu();
+                    toggle.focus();
+                }
+            });
+        },
+
+        /**
+         * Nạp danh mục động vào bảng Danh mục ở header (#headerCategoryMenu).
          */
         renderCategoryNav: async function () {
-            const nav = document.getElementById('headerCategoryNav');
-            if (!nav) return;
+            const menu = document.getElementById('headerCategoryMenu');
+            if (!menu) return;
 
             try {
                 const res = await window.CatalogService.getCategories();
                 const categories = Array.isArray(res) ? res : (res?.data || []);
 
-                const currentPath = window.location.pathname;
-                const currentSlug = window.Utils.getQueryParam('category');
-                const onSaleParam = window.Utils.getQueryParam('on_sale');
+                const iconsBySlug = {
+                    'dien-thoai': 'fa-mobile-screen-button',
+                    'laptop': 'fa-laptop',
+                    'may-tinh-bang': 'fa-tablet-screen-button',
+                    'phu-kien': 'fa-headphones',
+                    'dong-ho-thong-minh': 'fa-clock',
+                    'am-thanh': 'fa-volume-high',
+                    'man-hinh': 'fa-display'
+                };
 
                 let html = `
-                    <li class="${currentPath === '/' ? 'active' : ''}">
-                        <a href="/"><i class="fa-solid fa-house me-1"></i> Trang chủ</a>
-                    </li>
-                    <li class="${currentPath === '/products' && !currentSlug && !onSaleParam ? 'active' : ''}">
-                        <a href="/products">Tất cả sản phẩm</a>
-                    </li>
+                    <a class="category-menu-link" href="/products">
+                        <span class="category-menu-icon"><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i></span>
+                        <span>Tất cả sản phẩm</span>
+                        <i class="fa-solid fa-arrow-right category-menu-arrow" aria-hidden="true"></i>
+                    </a>
                 `;
 
                 if (Array.isArray(categories) && categories.length > 0) {
                     categories.forEach(cat => {
-                        const isActive = currentSlug === cat.slug;
+                        const icon = iconsBySlug[cat.slug] || 'fa-cube';
                         html += `
-                            <li class="${isActive ? 'active' : ''}">
-                                <a href="/products?category=${encodeURIComponent(cat.slug)}">${window.Utils.escapeHtml(cat.name)}</a>
-                            </li>
+                            <a class="category-menu-link" href="/products?category=${encodeURIComponent(cat.slug)}">
+                                <span class="category-menu-icon"><i class="fa-solid ${icon}" aria-hidden="true"></i></span>
+                                <span>${window.Utils.escapeHtml(cat.name)}</span>
+                                <i class="fa-solid fa-arrow-right category-menu-arrow" aria-hidden="true"></i>
+                            </a>
                         `;
                     });
                 }
 
-                html += `
-                    <li class="ms-auto">
-                        <a href="/products?on_sale=1" class="sale-link ${onSaleParam ? 'active' : ''}">
-                            <i class="fa-solid fa-fire text-danger me-1"></i> Giảm giá sốc
-                        </a>
-                    </li>
-                `;
-
-                nav.innerHTML = html;
+                menu.innerHTML = html;
             } catch (err) {
                 console.warn('Không thể nạp danh mục header:', err);
             }

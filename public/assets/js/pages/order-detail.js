@@ -1,6 +1,6 @@
 /**
  * TechShop - Order Detail Page JavaScript
- * Hiển thị chi tiết đơn hàng, timeline trạng thái, thanh toán lại VNPay, hủy đơn
+ * Hiển thị chi tiết đơn hàng, timeline trạng thái và hủy đơn.
  */
 
 document.addEventListener('DOMContentLoaded', async function () {
@@ -104,14 +104,14 @@ document.addEventListener('DOMContentLoaded', async function () {
         txtCreatedAt: document.getElementById('txt-created-at'),
         txtPaymentMethod: document.getElementById('txt-payment-method'),
         badgePaymentStatus: document.getElementById('badge-payment-status'),
-        btnPayNow: document.getElementById('btn-pay-now'),
         btnCancelOrder: document.getElementById('btn-cancel-order'),
-        paymentExpiredAlert: document.getElementById('payment-expired-alert'),
-        txtPaymentExpiresAt: document.getElementById('txt-payment-expires-at'),
         timelineProgressBar: document.getElementById('timeline-progress-bar'),
         timelineCard: document.getElementById('order-timeline-card'),
         tbody: document.getElementById('order-items-tbody'),
         subtotal: document.getElementById('txt-subtotal'),
+        discountRow: document.getElementById('detail-discount-row'),
+        voucherCode: document.getElementById('detail-voucher-code'),
+        discount: document.getElementById('detail-discount'),
         totalAmount: document.getElementById('txt-total-amount'),
         receiverName: document.getElementById('txt-receiver-name'),
         receiverPhone: document.getElementById('txt-receiver-phone'),
@@ -119,7 +119,15 @@ document.addEventListener('DOMContentLoaded', async function () {
         blockOrderNote: document.getElementById('block-order-note'),
         receiverNote: document.getElementById('txt-receiver-note'),
         btnConfirmCancel: document.getElementById('btn-confirm-cancel'),
-        cancelReason: document.getElementById('cancel-reason')
+        cancelReason: document.getElementById('cancel-reason'),
+        vietQrCard: document.getElementById('vietqr-instructions-card'),
+        vietQrImage: document.getElementById('vietqr-image'),
+        vietQrBankCode: document.getElementById('vietqr-bank-code'),
+        vietQrAccountNumber: document.getElementById('vietqr-account-number'),
+        vietQrAccountName: document.getElementById('vietqr-account-name'),
+        vietQrAmount: document.getElementById('vietqr-amount'),
+        vietQrTransferContent: document.getElementById('vietqr-transfer-content'),
+        btnCopyVietQrContent: document.getElementById('btn-copy-vietqr-content')
     };
 
     let orderData = null;
@@ -192,21 +200,8 @@ document.addEventListener('DOMContentLoaded', async function () {
         const pStatus = order.payment ? order.payment.status : 'Unpaid';
         renderPaymentStatusBadge(pStatus);
 
-        // Thanh toán VNPay lại nếu còn chờ
-        const isVNPay = order.payment_method === 'VNPay';
         const isPending = order.status === 'Pending';
         const isUnpaid = pStatus !== 'Paid';
-
-        if (isPending && isVNPay && isUnpaid) {
-            elements.btnPayNow.classList.remove('d-none');
-            if (order.payment_expires_at) {
-                elements.paymentExpiredAlert.classList.remove('d-none');
-                elements.txtPaymentExpiresAt.textContent = formatDate(order.payment_expires_at);
-            }
-        } else {
-            elements.btnPayNow.classList.add('d-none');
-            elements.paymentExpiredAlert.classList.add('d-none');
-        }
 
         // Nút hủy đơn hàng
         if (isPending && isUnpaid) {
@@ -217,6 +212,7 @@ document.addEventListener('DOMContentLoaded', async function () {
 
         // Timeline trạng thái
         updateTimeline(order.status);
+        renderVietQrInstructions(order.payment_instructions);
 
         // Địa chỉ giao hàng
         const addr = order.shipping_address || {};
@@ -253,6 +249,12 @@ document.addEventListener('DOMContentLoaded', async function () {
         });
 
         elements.subtotal.textContent = formatPrice(order.subtotal);
+        const discount = Number(order.discount_amount || 0);
+        elements.discountRow?.classList.toggle('d-none', discount <= 0);
+        if (discount > 0) {
+            elements.voucherCode.textContent = order.voucher_code ? '(' + order.voucher_code + ')' : '';
+            elements.discount.textContent = '-' + formatPrice(discount);
+        }
         elements.totalAmount.textContent = formatPrice(order.total_amount);
     }
 
@@ -280,11 +282,32 @@ document.addEventListener('DOMContentLoaded', async function () {
     function renderPaymentStatusBadge(status) {
         const badgeMap = {
             'Unpaid': { label: 'Chưa thanh toán', class: 'badge bg-danger' },
+            'Pending': { label: 'Chờ thanh toán', class: 'badge bg-warning text-dark' },
             'Paid': { label: 'Đã thanh toán', class: 'badge bg-success' },
-            'Refunded': { label: 'Đã hoàn tiền', class: 'badge bg-secondary' }
+            'Refunded': { label: 'Đã hoàn tiền', class: 'badge bg-secondary' },
+            'Failed': { label: 'Thanh toán thất bại', class: 'badge bg-danger' },
+            'Cancelled': { label: 'Đã hủy', class: 'badge bg-secondary' }
         };
         const config = badgeMap[status] || { label: status, class: 'badge bg-secondary' };
         elements.badgePaymentStatus.innerHTML = `<span class="${config.class}">${config.label}</span>`;
+    }
+
+    function renderVietQrInstructions(instructions) {
+        if (!elements.vietQrCard) return;
+
+        if (!instructions || !instructions.qr_image_url) {
+            elements.vietQrCard.classList.add('d-none');
+            return;
+        }
+
+        elements.vietQrImage.src = instructions.qr_image_url;
+        elements.vietQrImage.alt = 'Mã QR thanh toán cho đơn ' + (orderData?.order_number || 'hàng');
+        elements.vietQrBankCode.textContent = instructions.bank_code || '--';
+        elements.vietQrAccountNumber.textContent = instructions.account_number || '--';
+        elements.vietQrAccountName.textContent = instructions.account_name || '--';
+        elements.vietQrAmount.textContent = formatPrice(instructions.amount);
+        elements.vietQrTransferContent.textContent = instructions.transfer_content || '--';
+        elements.vietQrCard.classList.remove('d-none');
     }
 
     /**
@@ -329,33 +352,6 @@ document.addEventListener('DOMContentLoaded', async function () {
     }
 
     /**
-     * Xử lý thanh toán ngay qua VNPay
-     */
-    elements.btnPayNow.addEventListener('click', async function () {
-        this.disabled = true;
-        this.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Đang chuyển hướng...';
-
-        try {
-            const res = await api.post('/api/payments/vnpay/create', {
-                order_number: orderNumber
-            });
-            const data = res?.data || res;
-
-            if (data && data.payment_url) {
-                window.location.href = data.payment_url;
-            } else {
-                throw new Error('Không nhận được đường dẫn thanh toán từ cổng VNPay.');
-            }
-        } catch (error) {
-            console.error('Lỗi khi tạo VNPay payment:', error);
-            const errMsg = error?.message || error?.error?.message || 'Không thể tạo yêu cầu thanh toán VNPay.';
-            showToast(errMsg, 'error');
-            this.disabled = false;
-            this.innerHTML = '<i class="bi bi-credit-card me-1"></i> Thanh toán ngay qua VNPay';
-        }
-    });
-
-    /**
      * Xử lý Hủy đơn hàng
      */
     elements.btnConfirmCancel.addEventListener('click', async function () {
@@ -391,6 +387,18 @@ document.addEventListener('DOMContentLoaded', async function () {
         } finally {
             elements.btnConfirmCancel.disabled = false;
             elements.btnConfirmCancel.textContent = 'Xác nhận hủy đơn';
+        }
+    });
+
+    elements.btnCopyVietQrContent?.addEventListener('click', async function () {
+        const content = elements.vietQrTransferContent?.textContent || '';
+        if (!content || content === '--') return;
+
+        try {
+            await navigator.clipboard.writeText(content);
+            showToast('Đã sao chép nội dung chuyển khoản.', 'success');
+        } catch (error) {
+            showToast('Không thể tự động sao chép. Vui lòng sao chép thủ công.', 'warning');
         }
     });
 

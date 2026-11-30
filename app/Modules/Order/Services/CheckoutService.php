@@ -5,8 +5,12 @@ namespace App\Modules\Order\Services;
 use App\Modules\Cart\Repositories\CartRepository;
 use App\Modules\Catalog\Repositories\InventoryRepository;
 use App\Modules\Order\Repositories\OrderRepository;
+use App\Modules\Order\Repositories\OrderStatusHistoryRepository;
 use App\Modules\Payment\Repositories\PaymentRepository;
-use App\Modules\Payment\Services\VnPayService;
+use App\Modules\Payment\Services\VietQrService;
+use App\Modules\Voucher\Services\VoucherService;
+use App\Shared\Database\SqlServerRetry;
+use App\Shared\Database\TechShopProcedureGateway;
 use App\Shared\Exceptions\BusinessException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +23,10 @@ class CheckoutService
         protected CartRepository $cartRepository,
         protected InventoryRepository $inventoryRepository,
         protected PaymentRepository $paymentRepository,
-        protected VnPayService $vnPayService
+        protected OrderStatusHistoryRepository $orderStatusHistoryRepository,
+        protected VietQrService $vietQrService,
+        protected VoucherService $voucherService,
+        protected TechShopProcedureGateway $procedureGateway
     ) {}
 
     /**
@@ -27,12 +34,40 @@ class CheckoutService
      *
      * @param int $userId
      * @param array $data
-     * @param string|null $clientIp
      * @return array
      */
-    public function checkout(int $userId, array $data, ?string $clientIp = '127.0.0.1'): array
+    public function checkout(int $userId, array $data): array
     {
-        return DB::transaction(function () use ($userId, $data, $clientIp) {
+        if ($this->procedureGateway->isEnabled()) {
+            $result = $this->procedureGateway->createOrder(
+                $userId,
+                (string) $data['payment_method'],
+                (string) $data['fullname'],
+                (string) $data['phone'],
+                (string) $data['address'],
+                (float) ($data['shipping_fee'] ?? 0.0),
+                $data['note'] ?? null
+            );
+
+            $orderNumber = (string) $result->OrderNumber;
+            $totalAmount = (float) $result->TotalAmount;
+            $paymentMethod = (string) $result->PaymentMethod;
+
+            return [
+                'order_id' => (string) $result->OrderId,
+                'order_number' => $orderNumber,
+                'status' => (string) $result->OrderStatus,
+                'subtotal' => (float) $result->Subtotal,
+                'shipping_fee' => (float) $result->ShippingFee,
+                'total_amount' => $totalAmount,
+                'payment_method' => $paymentMethod,
+                'payment_instructions' => $paymentMethod === 'VietQR'
+                    ? $this->vietQrService->buildInstructions($orderNumber, $totalAmount)
+                    : null,
+            ];
+        }
+
+        return SqlServerRetry::run(fn () => DB::transaction(function () use ($userId, $data) {
             // 1. Tìm Active Cart của user
             $cart = $this->cartRepository->findActiveByUserId($userId);
             if (!$cart) {
@@ -94,16 +129,21 @@ class CheckoutService
                 ];
             }
 
+            $voucher = $this->voucherService->resolve(
+                $userId,
+                $data['voucher_code'] ?? null,
+                $subtotal,
+                true
+            );
+            $discountAmount = $voucher['discount_amount'];
             $shippingFee = 0.0;
-            $totalAmount = round($subtotal + $shippingFee, 2);
+            $totalAmount = round($subtotal - $discountAmount + $shippingFee, 2);
 
             $paymentMethod = $data['payment_method'];
             $now = Carbon::now('UTC');
             $nowFormatted = $now->format('Y-m-d H:i:s.u');
 
-            $paymentExpiresAt = $paymentMethod === 'VNPay'
-                ? $now->copy()->addMinutes(15)->format('Y-m-d H:i:s.u')
-                : null;
+            $paymentExpiresAt = null;
 
             $shippingAddressSnapshot = json_encode([
                 'fullname' => trim($data['fullname']),
@@ -119,6 +159,8 @@ class CheckoutService
                 'user_id' => $userId,
                 'status' => 'Pending',
                 'subtotal' => $subtotal,
+                'voucher_code' => $voucher['code'],
+                'discount_amount' => $discountAmount,
                 'shipping_fee' => $shippingFee,
                 'total_amount' => $totalAmount,
                 'shipping_address_snapshot' => $shippingAddressSnapshot,
@@ -131,6 +173,7 @@ class CheckoutService
 
             $orderNumber = 'ORD-' . str_pad((string) $orderId, 8, '0', STR_PAD_LEFT);
             $this->orderRepository->updateOrderNumber($orderId, $orderNumber);
+            $this->voucherService->redeem($voucher, $userId, $orderId, $nowFormatted);
 
             // 6. Thêm order_items
             foreach ($calculatedItems as &$cItem) {
@@ -152,33 +195,23 @@ class CheckoutService
                 'updated_at' => $nowFormatted,
             ]);
 
-            // 8. Nếu là VNPay: tạo payment_attempts đầu tiên & sinh payment_url
-            $paymentUrl = null;
-            if ($paymentMethod === 'VNPay') {
-                $transactionReference = $orderNumber . '-1';
+            $this->orderStatusHistoryRepository->create([
+                'order_id' => $orderId,
+                'actor_user_id' => $userId,
+                'from_status' => null,
+                'to_status' => 'Pending',
+                'action' => 'checkout_created',
+                'created_at' => $nowFormatted,
+            ]);
 
-                $this->paymentRepository->createAttempt([
-                    'payment_id' => $paymentId,
-                    'attempt_number' => 1,
-                    'transaction_reference' => $transactionReference,
-                    'status' => 'Pending',
-                    'amount' => $totalAmount,
-                    'created_at' => $nowFormatted,
-                    'updated_at' => $nowFormatted,
-                ]);
+            $paymentInstructions = $paymentMethod === 'VietQR'
+                ? $this->vietQrService->buildInstructions($orderNumber, $totalAmount)
+                : null;
 
-                $paymentUrl = $this->vnPayService->buildPaymentUrl(
-                    $orderNumber,
-                    $transactionReference,
-                    $totalAmount,
-                    $clientIp ?: '127.0.0.1'
-                );
-            }
-
-            // 9. Xóa giỏ hàng
+            // 8. Xóa giỏ hàng
             $this->cartRepository->clearCartItems((int) $cart->id);
 
-            // 10. Trả về kết quả với các trường ID được ép kiểu (string) theo chuẩn DTO
+            // 9. Trả về kết quả với các trường ID được ép kiểu (string) theo chuẩn DTO
             $formattedItems = array_map(function ($cItem) {
                 return [
                     'order_id' => (string) $cItem['order_id'],
@@ -197,6 +230,8 @@ class CheckoutService
                 'order_number' => $orderNumber,
                 'status' => 'Pending',
                 'subtotal' => $subtotal,
+                'voucher_code' => $voucher['code'],
+                'discount_amount' => $discountAmount,
                 'shipping_fee' => $shippingFee,
                 'total_amount' => $totalAmount,
                 'payment_method' => $paymentMethod,
@@ -211,8 +246,9 @@ class CheckoutService
                     'amount' => $totalAmount,
                     'paid_at' => null,
                 ],
-                'payment_url' => $paymentUrl,
+                'payment_url' => null,
+                'payment_instructions' => $paymentInstructions,
             ];
-        });
+        }));
     }
 }

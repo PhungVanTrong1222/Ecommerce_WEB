@@ -49,7 +49,12 @@ class AdminOrderController extends Controller
      */
     public function updateStatus(AdminOrderStatusRequest $request, string $orderNumber): JsonResponse
     {
-        $result = $this->orderService->updateOrderStatus($orderNumber, $request->input('status'));
+        $result = $this->orderService->updateOrderStatus(
+            $orderNumber,
+            $request->input('status'),
+            (int) $request->user()->id,
+            $request->input('reason')
+        );
 
         return ApiResponse::success($result);
     }

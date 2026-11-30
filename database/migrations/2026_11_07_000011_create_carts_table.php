@@ -17,14 +17,16 @@ return new class extends Migration
             $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->char('guest_token_hash', 64)->nullable();
             $table->string('status', 20)->default('Active');
-            $table->dateTime('created_at', 7);
-            $table->dateTime('updated_at', 7);
+            $table->dateTime('created_at', 6);
+            $table->dateTime('updated_at', 6);
+            $table->index(['user_id', 'status'], 'idx_carts_user_status');
+            $table->index(['guest_token_hash', 'status'], 'idx_carts_guest_status');
         });
 
         DB::statement("ALTER TABLE carts ADD CONSTRAINT chk_carts_status CHECK (status IN ('Active', 'Merged', 'Abandoned'))");
-        DB::statement("ALTER TABLE carts ADD CONSTRAINT chk_carts_owner CHECK (user_id IS NOT NULL OR guest_token_hash IS NOT NULL)");
-        DB::statement("CREATE UNIQUE INDEX uq_cart_active_user ON carts(user_id) WHERE status = 'Active' AND user_id IS NOT NULL");
-        DB::statement("CREATE UNIQUE INDEX uq_cart_active_guest ON carts(guest_token_hash) WHERE status = 'Active' AND guest_token_hash IS NOT NULL");
+        // MySQL không cho CHECK này dùng cột có foreign key nullOnDelete.
+        // CartService kiểm tra mỗi cart phải có user hoặc guest token trước khi ghi.
+        // Active cart uniqueness được đảm bảo trong CartService transaction.
     }
 
     /**

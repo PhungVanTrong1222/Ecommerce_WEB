@@ -15,7 +15,7 @@ return new class extends Migration
         Schema::create('inventory', function (Blueprint $table) {
             $table->unsignedBigInteger('variant_id')->primary();
             $table->integer('quantity')->default(0);
-            $table->dateTime('updated_at', 7);
+            $table->dateTime('updated_at', 6);
 
             $table->foreign('variant_id')->references('id')->on('product_variants')->onDelete('cascade');
         });

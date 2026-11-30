@@ -20,8 +20,9 @@ class CheckoutRequest extends FormRequest
             'fullname' => ['required', 'string', 'max:150'],
             'phone' => ['required', 'string', 'max:20'],
             'address' => ['required', 'string', 'max:500'],
-            'payment_method' => ['required', 'string', 'in:COD,VNPay'],
+            'payment_method' => ['required', 'string', 'in:COD,VietQR'],
             'note' => ['nullable', 'string', 'max:500'],
+            'voucher_code' => ['nullable', 'string', 'max:50', 'regex:/^[A-Za-z0-9-]+$/'],
         ];
     }
 
@@ -35,8 +36,10 @@ class CheckoutRequest extends FormRequest
             'address.required' => 'Địa chỉ nhận hàng là bắt buộc',
             'address.max' => 'Địa chỉ không được vượt quá 500 ký tự',
             'payment_method.required' => 'Phương thức thanh toán là bắt buộc',
-            'payment_method.in' => 'Phương thức thanh toán phải là COD hoặc VNPay',
+            'payment_method.in' => 'Phương thức thanh toán phải là COD hoặc VietQR',
             'note.max' => 'Ghi chú không được vượt quá 500 ký tự',
+            'voucher_code.max' => 'Mã giảm giá không được vượt quá 50 ký tự',
+            'voucher_code.regex' => 'Mã giảm giá chỉ gồm chữ, số và dấu gạch ngang',
         ];
     }
 

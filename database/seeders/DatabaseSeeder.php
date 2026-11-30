@@ -42,6 +42,7 @@ class DatabaseSeeder extends Seeder
             ['code' => 'admin.users', 'name' => 'Quản lý người dùng'],
             ['code' => 'admin.payments', 'name' => 'Quản lý thanh toán'],
             ['code' => 'admin.banners', 'name' => 'Quản lý banner'],
+            ['code' => 'admin.vouchers', 'name' => 'Quản lý mã giảm giá'],
         ];
 
         foreach ($permissions as $permission) {
@@ -89,7 +90,7 @@ class DatabaseSeeder extends Seeder
             );
         }
 
-        // 5. Seed categories (6 records)
+        // 5. Seed categories
         $categories = [
             ['name' => 'Điện thoại', 'slug' => 'dien-thoai'],
             ['name' => 'Laptop', 'slug' => 'laptop'],
@@ -97,6 +98,7 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Phụ kiện', 'slug' => 'phu-kien'],
             ['name' => 'Đồng hồ thông minh', 'slug' => 'dong-ho-thong-minh'],
             ['name' => 'Âm thanh', 'slug' => 'am-thanh'],
+            ['name' => 'Màn hình', 'slug' => 'man-hinh'],
         ];
 
         foreach ($categories as $cat) {
@@ -112,5 +114,6 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->call(CatalogSeeder::class);
+        $this->call(VoucherSeeder::class);
     }
 }

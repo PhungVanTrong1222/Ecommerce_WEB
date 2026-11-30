@@ -94,22 +94,38 @@ document.addEventListener('DOMContentLoaded', function () {
             const isShippedOrDelivered = ['Shipped', 'Delivered'].includes(p.order_status);
             const canConfirmCod = p.method === 'COD' && p.status === 'Pending' && isShippedOrDelivered;
             const isWaitingDelivery = p.method === 'COD' && p.status === 'Pending' && !['Shipped', 'Delivered', 'Cancelled'].includes(p.order_status);
+            const canProcessVietQr = p.method === 'VietQR' && p.status === 'Pending' && p.order_status === 'Pending';
+            const viewOrderLink = `<a class="btn btn-sm btn-outline-primary" href="/admin/orders?q=${encodeURIComponent(p.order_number)}"><i class="fas fa-receipt me-1"></i>Xem đơn</a>`;
 
             let actionHtml = '';
             if (canConfirmCod) {
                 actionHtml = `
+                    ${viewOrderLink}
                     <button class="btn btn-sm btn-success btn-confirm-cod" data-number="${p.order_number}">
                         <i class="fas fa-check-circle mr-1"></i> Thu tiền COD
                     </button>
                 `;
+            } else if (canProcessVietQr) {
+                actionHtml = `
+                    <div class="d-inline-flex gap-1">
+                        ${viewOrderLink}
+                        <button class="btn btn-sm btn-success btn-confirm-vietqr" data-number="${Utils.escapeHtml(p.order_number)}">
+                            <i class="fas fa-check-circle me-1"></i>Đã nhận tiền
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger btn-cancel-vietqr" data-number="${Utils.escapeHtml(p.order_number)}">
+                            <i class="fas fa-ban me-1"></i>Hủy
+                        </button>
+                    </div>
+                `;
             } else if (isWaitingDelivery) {
                 actionHtml = `
+                    ${viewOrderLink}
                     <span class="text-muted small" title="Cần chuyển đơn sang Shipped hoặc Delivered trước">
                         <i class="fas fa-truck mr-1"></i> Chờ giao hàng
                     </span>
                 `;
             } else {
-                actionHtml = `<span class="text-muted small"><i class="fas fa-lock me-1"></i>Không có thao tác</span>`;
+                actionHtml = `${viewOrderLink}<span class="text-muted small ms-1"><i class="fas fa-lock me-1"></i>Không có thao tác</span>`;
             }
 
             return `
@@ -122,7 +138,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         <small class="text-muted">${Utils.escapeHtml(p.user_email || '')}</small>
                     </td>
                     <td>
-                        <span class="badge ${p.method === 'VNPay' ? 'bg-primary' : 'bg-light text-dark border'} fw-bold">
+                        <span class="badge ${p.method === 'VietQR' ? 'bg-primary' : 'bg-light text-dark border'} fw-bold">
                             ${Utils.escapeHtml(p.method)}
                         </span>
                     </td>
@@ -151,6 +167,18 @@ document.addEventListener('DOMContentLoaded', function () {
                 confirmCodPayment(orderNum, this);
             });
         });
+
+        tableBody.querySelectorAll('.btn-confirm-vietqr').forEach(btn => {
+            btn.addEventListener('click', function () {
+                confirmVietQrPayment(this.getAttribute('data-number'), this);
+            });
+        });
+
+        tableBody.querySelectorAll('.btn-cancel-vietqr').forEach(btn => {
+            btn.addEventListener('click', function () {
+                cancelVietQrPayment(this.getAttribute('data-number'), this);
+            });
+        });
     }
 
     async function confirmCodPayment(orderNumber, btnEl) {
@@ -174,6 +202,37 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         } catch (error) {
             Utils.showToast(error.message || 'Lỗi khi xác nhận thanh toán', 'error');
+            btnEl.disabled = false;
+            btnEl.innerHTML = oldHtml;
+        }
+    }
+
+    async function confirmVietQrPayment(orderNumber, btnEl) {
+        if (!confirm(`Xác nhận đã nhận đúng tiền chuyển khoản VietQR cho đơn "${orderNumber}"?`)) {
+            return;
+        }
+
+        await processVietQrAction(orderNumber, btnEl, 'confirm-vietqr', 'Xác nhận thanh toán VietQR');
+    }
+
+    async function cancelVietQrPayment(orderNumber, btnEl) {
+        const reason = prompt(`Lý do hủy đơn VietQR "${orderNumber}" (có thể để trống):`, 'Chưa nhận được tiền chuyển khoản');
+        if (reason === null) return;
+
+        await processVietQrAction(orderNumber, btnEl, 'cancel-vietqr', 'Hủy đơn VietQR', reason);
+    }
+
+    async function processVietQrAction(orderNumber, btnEl, action, successLabel, reason = '') {
+        btnEl.disabled = true;
+        const oldHtml = btnEl.innerHTML;
+        btnEl.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+        try {
+            await ApiClient.post(`/api/admin/payments/${encodeURIComponent(orderNumber)}/${action}`, { reason });
+            Utils.showToast(`${successLabel} đơn ${orderNumber} thành công.`, 'success');
+            loadPayments(currentPage);
+        } catch (error) {
+            Utils.showToast(error.message || `Không thể ${successLabel.toLowerCase()}.`, 'error');
             btnEl.disabled = false;
             btnEl.innerHTML = oldHtml;
         }

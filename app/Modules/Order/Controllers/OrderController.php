@@ -25,9 +25,7 @@ class OrderController extends Controller
     public function checkout(CheckoutRequest $request): JsonResponse
     {
         $userId = (int) $request->user()->id;
-        $clientIp = (string) ($request->ip() ?? '127.0.0.1');
-
-        $result = $this->checkoutService->checkout($userId, $request->validated(), $clientIp);
+        $result = $this->checkoutService->checkout($userId, $request->validated());
 
         return ApiResponse::success($result, 201);
     }

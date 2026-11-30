@@ -67,6 +67,11 @@
             await window.ApiClient.delete(`/api/admin/product-images/${imageId}`);
         },
 
+        setProductPrimaryImage: async function (imageId) {
+            const res = await window.ApiClient.patch(`/api/admin/product-images/${imageId}/primary`, {});
+            return res.data;
+        },
+
         // --- 3. Inventory Management ---
         getInventory: async function (params = {}) {
             const res = await window.ApiClient.get('/api/admin/inventory', params);
@@ -98,11 +103,12 @@
             return res.data;
         },
 
-        updateOrderStatus: async function (orderNumber, status, notes = '') {
-            const res = await window.ApiClient.patch(`/api/admin/orders/${encodeURIComponent(orderNumber)}/status`, {
-                status: status,
-                notes: notes
-            });
+        updateOrderStatus: async function (orderNumber, status, reason = '') {
+            const payload = { status: status };
+            if (status === 'Cancelled' && reason) {
+                payload.reason = reason;
+            }
+            const res = await window.ApiClient.patch(`/api/admin/orders/${encodeURIComponent(orderNumber)}/status`, payload);
             return res.data;
         },
 
@@ -120,7 +126,35 @@
             return res.data;
         },
 
-        // --- 6. Users Management ---
+        confirmVietQrPayment: async function (orderNumber) {
+            const res = await window.ApiClient.post(`/api/admin/payments/${encodeURIComponent(orderNumber)}/confirm-vietqr`);
+            return res.data;
+        },
+
+        cancelVietQrPayment: async function (orderNumber, reason = '') {
+            const res = await window.ApiClient.post(`/api/admin/payments/${encodeURIComponent(orderNumber)}/cancel-vietqr`, {
+                reason: reason
+            });
+            return res.data;
+        },
+
+        // --- 6. Voucher Management ---
+        getVouchers: async function (params = {}) {
+            const res = await window.ApiClient.get('/api/admin/vouchers', params);
+            return res.data || [];
+        },
+
+        createVoucher: async function (data) {
+            const res = await window.ApiClient.post('/api/admin/vouchers', data);
+            return res.data;
+        },
+
+        updateVoucher: async function (id, data) {
+            const res = await window.ApiClient.patch(`/api/admin/vouchers/${id}`, data);
+            return res.data;
+        },
+
+        // --- 7. Users Management ---
         getUsers: async function (params = {}) {
             const res = await window.ApiClient.get('/api/admin/users', params);
             return {

@@ -3,6 +3,7 @@
 namespace App\Modules\Payment\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Payment\Requests\CancelVietQrPaymentRequest;
 use App\Modules\Payment\Services\PaymentService;
 use App\Shared\Helpers\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -35,9 +36,35 @@ class AdminPaymentController extends Controller
      * POST /api/admin/payments/{orderNumber}/confirm-cod
      * Xác nhận đã thu tiền COD
      */
-    public function confirmCod(string $orderNumber): JsonResponse
+    public function confirmCod(Request $request, string $orderNumber): JsonResponse
     {
-        $result = $this->paymentService->confirmCodPayment($orderNumber);
+        $result = $this->paymentService->confirmCodPayment($orderNumber, (int) $request->user()->id);
+
+        return ApiResponse::success($result);
+    }
+
+    /**
+     * POST /api/admin/payments/{orderNumber}/confirm-vietqr
+     * Xác nhận admin đã đối soát tiền chuyển khoản VietQR.
+     */
+    public function confirmVietQr(Request $request, string $orderNumber): JsonResponse
+    {
+        $result = $this->paymentService->confirmVietQrPayment($orderNumber, (int) $request->user()->id);
+
+        return ApiResponse::success($result);
+    }
+
+    /**
+     * POST /api/admin/payments/{orderNumber}/cancel-vietqr
+     * Từ chối/hủy đơn VietQR chưa thanh toán và hoàn tồn kho.
+     */
+    public function cancelVietQr(CancelVietQrPaymentRequest $request, string $orderNumber): JsonResponse
+    {
+        $result = $this->paymentService->cancelVietQrPayment(
+            $orderNumber,
+            $request->input('reason'),
+            (int) $request->user()->id
+        );
 
         return ApiResponse::success($result);
     }

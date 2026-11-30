@@ -84,4 +84,13 @@ class AdminProductController extends Controller
         $this->productService->deleteImage($id);
         return ApiResponse::success(['message' => 'Đã xóa hình ảnh thành công']);
     }
+
+    /**
+     * PATCH /api/admin/product-images/{id}/primary
+     * Chọn một ảnh hiện có làm ảnh chính.
+     */
+    public function setPrimaryImage(int $id): JsonResponse
+    {
+        return ApiResponse::success($this->productService->setPrimaryImage($id));
+    }
 }

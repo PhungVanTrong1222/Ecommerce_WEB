@@ -21,8 +21,8 @@ return new class extends Migration
             $table->string('status', 20)->default('Pending');
             $table->decimal('amount', 18, 2);
             $table->text('gateway_response')->nullable();
-            $table->dateTime('created_at', 7);
-            $table->dateTime('updated_at', 7);
+            $table->dateTime('created_at', 6);
+            $table->dateTime('updated_at', 6);
         });
 
         DB::statement("ALTER TABLE payment_attempts ADD CONSTRAINT chk_payment_attempts_attempt_number CHECK (attempt_number > 0)");

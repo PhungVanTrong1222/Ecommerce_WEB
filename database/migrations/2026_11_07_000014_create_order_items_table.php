@@ -22,7 +22,7 @@ return new class extends Migration
             $table->decimal('unit_price', 18, 2);
             $table->integer('quantity');
             $table->decimal('subtotal', 18, 2);
-            $table->dateTime('created_at', 7);
+            $table->dateTime('created_at', 6);
         });
 
         DB::statement("ALTER TABLE order_items ADD CONSTRAINT chk_order_items_quantity CHECK (quantity > 0)");

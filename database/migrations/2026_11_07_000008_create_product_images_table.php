@@ -18,10 +18,12 @@ return new class extends Migration
             $table->string('image_path', 500);
             $table->integer('sort_order')->default(0);
             $table->boolean('is_primary')->default(false);
-            $table->dateTime('created_at', 7);
+            $table->dateTime('created_at', 6);
+            $table->unique(['product_id', 'image_path'], 'uq_product_images_product_path');
+            $table->index(['product_id', 'sort_order'], 'idx_product_images_product_sort');
         });
 
-        DB::statement("CREATE UNIQUE INDEX uq_product_primary_image ON product_images(product_id) WHERE is_primary = 1");
+        // MySQL không hỗ trợ filtered index. Service phải đảm bảo đúng một ảnh chính.
     }
 
     /**

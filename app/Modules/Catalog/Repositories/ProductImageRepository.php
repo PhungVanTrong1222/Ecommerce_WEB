@@ -84,6 +84,16 @@ class ProductImageRepository
     }
 
     /**
+     * Đánh dấu một ảnh hiện có là ảnh chính.
+     */
+    public function setPrimary(int $imageId): int
+    {
+        return DB::table('product_images')
+            ->where('id', $imageId)
+            ->update(['is_primary' => 1]);
+    }
+
+    /**
      * Xóa ảnh theo id
      */
     public function delete(int $id): int

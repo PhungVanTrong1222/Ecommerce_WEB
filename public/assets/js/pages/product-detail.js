@@ -294,6 +294,7 @@ const ProductDetailApp = {
         const qtyInput = document.getElementById('detailQty');
         const addBtn = document.getElementById('btnAddToCart');
         const buyBtn = document.getElementById('btnBuyNow');
+        const favoriteBtn = document.getElementById('btnAddFavorite');
 
         const isAvailable = (v.quantity > 0);
 
@@ -451,6 +452,7 @@ const ProductDetailApp = {
         const qtyInput = document.getElementById('detailQty');
         const addBtn = document.getElementById('btnAddToCart');
         const buyBtn = document.getElementById('btnBuyNow');
+        const favoriteBtn = document.getElementById('btnAddFavorite');
 
         if (minusBtn && qtyInput) {
             minusBtn.addEventListener('click', () => {
@@ -488,6 +490,30 @@ const ProductDetailApp = {
         // Mua ngay
         if (buyBtn) {
             buyBtn.addEventListener('click', () => this.handleAddToCart(true));
+        }
+
+        if (favoriteBtn) {
+            favoriteBtn.addEventListener('click', () => this.handleFavorite());
+        }
+    },
+
+    async handleFavorite() {
+        if (!this.product?.id) return;
+        if (!window.AppAuth?.isAuthenticated()) {
+            window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
+            return;
+        }
+        const button = document.getElementById('btnAddFavorite');
+        try {
+            button.disabled = true;
+            await window.FavoriteService.add(this.product.id);
+            button.classList.add('is-favorite');
+            button.innerHTML = '<i class="fa-solid fa-heart"></i> Đã lưu yêu thích';
+            this.showToast('Đã lưu sản phẩm vào yêu thích.', 'success');
+        } catch (error) {
+            this.showToast(error?.message || 'Không thể lưu sản phẩm yêu thích.', 'error');
+        } finally {
+            button.disabled = false;
         }
     },
 

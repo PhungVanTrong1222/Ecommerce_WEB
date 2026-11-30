@@ -46,21 +46,20 @@
 /* ===== 2. CARDS & GENERAL SURFACES ===== */
 .ts-card {
     background: #ffffff;
-    border: 1.5px solid #c5d1e0;
+    border: 1px solid #e2e8f0;
     border-radius: 16px;
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(15, 23, 42, 0.05);
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05);
     overflow: hidden;
-    transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+    transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .ts-card:hover {
-    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.1);
-    border-color: #94a3b8;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
 }
 
 .ts-card-header {
-    background: #e2e8f0;
-    border-bottom: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    border-bottom: 1px solid #f1f5f9;
     padding: 16px 24px;
 }
 
@@ -73,10 +72,10 @@
     font-size: 13px;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    color: #ffffff;
+    color: #64748b;
     font-weight: 600;
-    background: #1e293b;
-    border-bottom: none;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
     padding: 14px 16px;
 }
 
@@ -204,9 +203,9 @@
 /* Summary Card */
 .order-summary-card {
     border-radius: 16px;
-    border: 1.5px solid #c5d1e0;
+    border: 1px solid #e2e8f0;
     background: #ffffff;
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(15, 23, 42, 0.05);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
 }
 
 .btn-checkout-primary {
@@ -249,16 +248,14 @@
 .ts-form-control {
     height: 46px;
     border-radius: 10px;
-    background: #eef2f7;
-    border: 1.5px solid #94a3b8;
+    border: 1px solid #cbd5e1;
     padding: 10px 16px;
     font-size: 14px;
     color: #0f172a;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .ts-form-control:focus {
-    background: #ffffff;
     border-color: #2563eb;
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
     outline: none;
@@ -270,12 +267,12 @@ textarea.ts-form-control {
 
 /* Radio Card Phương thức thanh toán */
 .payment-method-card {
-    border: 1.5px solid #cbd5e1;
+    border: 2px solid #e2e8f0;
     border-radius: 12px;
     padding: 16px 20px;
     margin-bottom: 12px;
     cursor: pointer;
-    background: #eef2f7;
+    background: #ffffff;
     transition: border-color 0.2s ease, background 0.2s ease, transform 0.15s ease;
     display: flex;
     align-items: center;
@@ -284,13 +281,13 @@ textarea.ts-form-control {
 
 .payment-method-card:hover {
     border-color: #93c5fd;
-    background: #e2e8f0;
+    background: #f8fafc;
 }
 
 .payment-method-card.selected,
 .payment-method-card:has(input[type="radio"]:checked) {
     border-color: #2563eb;
-    background: #dbeafe;
+    background: #eff6ff;
 }
 
 .payment-method-card input[type="radio"] {
@@ -439,7 +436,7 @@ textarea.ts-form-control {
 .status-badge.delivered { background: #dcfce7; color: #15803d; }
 .status-badge.cancelled { background: #fee2e2; color: #b91c1c; }
 
-/* ===== 6. TRANG KẾT QUẢ VNPAY (ORDER RETURN) ===== */
+/* ===== 6. TRANG KẾT QUẢ ĐƠN HÀNG ===== */
 .return-card {
     max-width: 620px;
     margin: 0 auto;
@@ -480,9 +477,9 @@ textarea.ts-form-control {
 
 .auth-card {
     background: #ffffff;
-    border: 1.5px solid #c5d1e0;
+    border: 1px solid #e2e8f0;
     border-radius: 20px;
-    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
+    box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.06);
     padding: 36px 32px;
 }
 
@@ -520,8 +517,8 @@ textarea.ts-form-control {
 
 /* Hộp tài khoản demo */
 .demo-accounts-box {
-    background: #eef2f7;
-    border: 1.5px dashed #94a3b8;
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
     border-radius: 14px;
     padding: 16px;
     margin-top: 24px;
@@ -549,10 +546,9 @@ textarea.ts-form-control {
 /* ===== 8. TRANG TÀI KHOẢN (ACCOUNT) ===== */
 .account-sidebar {
     background: #ffffff;
-    border: 1.5px solid #c5d1e0;
+    border: 1px solid #e2e8f0;
     border-radius: 16px;
     overflow: hidden;
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(15, 23, 42, 0.05);
 }
 
 .account-avatar {
@@ -613,33 +609,95 @@ textarea.ts-form-control {
     border-radius: 20px;
     font-size: 13px;
     font-weight: 600;
-    border: 1.5px solid #cbd5e1;
-    background: #eef2f7;
-    color: #1e293b;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #475569;
     cursor: pointer;
     transition: all 0.15s ease;
 }
 
 .order-filter-pill:hover {
     border-color: #94a3b8;
-    background: #e2e8f0;
     color: #0f172a;
 }
 
 .order-filter-pill.active {
     background: #2563eb;
-    border-color: #1d4ed8;
+    border-color: #2563eb;
     color: #ffffff;
     box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
 }
 
 /* Responsive fixes */
+@media (max-width: 991.98px) {
+    .order-summary-card.sticky-top {
+        position: static !important;
+        top: auto !important;
+    }
+}
+
 @media (max-width: 768px) {
     .order-stepper {
         overflow-x: auto;
         padding-bottom: 10px;
+        scroll-snap-type: x proximity;
     }
+
+    .order-stepper .step-item {
+        flex: 0 0 90px;
+        scroll-snap-align: start;
+    }
+
+    .cart-table {
+        min-width: 640px;
+    }
+
     .auth-card {
         padding: 24px 20px;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .ts-card-header {
+        padding: 14px 16px;
+    }
+
+    .ts-card-body {
+        padding: 16px;
+    }
+
+    .payment-method-card {
+        align-items: flex-start;
+        padding: 14px;
+    }
+
+    .payment-method-title {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+    }
+
+    .cart-page-header {
+        align-items: flex-start !important;
+        gap: 12px;
+    }
+
+    .cart-page-header .badge {
+        flex-shrink: 0;
+    }
+
+    .cart-actions {
+        align-items: stretch !important;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .cart-actions .btn {
+        width: 100%;
+    }
+
+    .checkout-summary-header {
+        flex-wrap: wrap;
+        gap: 8px;
     }
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Catalog\Controllers\CatalogImageController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -15,6 +16,11 @@ use Illuminate\Support\Facades\Route;
 // ==========================================
 // 1. CỬA HÀNG & KHÁCH HÀNG (CUSTOMER ROUTES)
 // ==========================================
+
+// Ảnh catalog trên S3 private được Laravel xác thực và stream về cùng domain.
+Route::get('/media/catalog/{encodedPath}', [CatalogImageController::class, 'show'])
+    ->where('encodedPath', '[A-Za-z0-9_-]+')
+    ->name('catalog.images.show');
 
 // Trang chủ
 Route::get('/', function () {
@@ -36,15 +42,15 @@ Route::get('/cart', function () {
     return view('customer.cart');
 })->name('cart');
 
+// Sản phẩm yêu thích (API yêu cầu đăng nhập)
+Route::get('/favorites', function () {
+    return view('customer.favorites');
+})->name('favorites');
+
 // Đặt hàng / Thanh toán
 Route::get('/checkout', function () {
     return view('customer.checkout');
 })->name('checkout');
-
-// Kết quả thanh toán VNPay trả về (phải đặt trước /orders/{orderNumber})
-Route::get('/orders/return', function () {
-    return view('customer.order-return');
-})->name('orders.return');
 
 // Chi tiết đơn hàng theo mã đơn
 Route::get('/orders/{orderNumber}', function (string $orderNumber) {
@@ -71,7 +77,7 @@ Route::get('/account', function () {
 // 2. QUẢN TRỊ VIÊN (ADMIN ROUTES)
 // ==========================================
 
-Route::prefix('admin')->name('admin.')->middleware('admin.web')->group(function () {
+Route::prefix('admin')->middleware('admin.web')->name('admin.')->group(function () {
     // Tổng quan Dashboard
     Route::get('/', function () {
         return view('admin.dashboard');
@@ -101,6 +107,11 @@ Route::prefix('admin')->name('admin.')->middleware('admin.web')->group(function 
     Route::get('/payments', function () {
         return view('admin.payments');
     })->name('payments');
+
+    // Quản lý Mã giảm giá
+    Route::get('/vouchers', function () {
+        return view('admin.vouchers');
+    })->name('vouchers');
 
     // Quản lý Người dùng & Phân quyền
     Route::get('/users', function () {

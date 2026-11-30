@@ -17,8 +17,8 @@ return new class extends Migration
             $table->foreignId('cart_id')->constrained('carts')->cascadeOnDelete();
             $table->foreignId('variant_id')->constrained('product_variants');
             $table->integer('quantity');
-            $table->dateTime('created_at', 7);
-            $table->dateTime('updated_at', 7);
+            $table->dateTime('created_at', 6);
+            $table->dateTime('updated_at', 6);
 
             $table->unique(['cart_id', 'variant_id']);
         });

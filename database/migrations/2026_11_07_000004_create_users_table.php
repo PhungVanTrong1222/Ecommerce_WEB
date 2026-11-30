@@ -22,8 +22,8 @@ return new class extends Migration
             $table->text('address')->nullable();
             $table->string('avatar_path', 500)->nullable();
             $table->string('status', 20)->default('Active');
-            $table->dateTime('created_at', 7);
-            $table->dateTime('updated_at', 7);
+            $table->dateTime('created_at', 6);
+            $table->dateTime('updated_at', 6);
 
             $table->foreign('role_id')->references('id')->on('roles');
         });

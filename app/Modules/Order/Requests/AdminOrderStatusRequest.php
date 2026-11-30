@@ -18,6 +18,7 @@ class AdminOrderStatusRequest extends FormRequest
     {
         return [
             'status' => ['required', 'string', 'in:Pending,Confirmed,Processing,Shipped,Delivered,Cancelled'],
+            'reason' => ['nullable', 'string', 'max:500', 'prohibited_unless:status,Cancelled'],
         ];
     }
 
@@ -26,6 +27,8 @@ class AdminOrderStatusRequest extends FormRequest
         return [
             'status.required' => 'Trạng thái đơn hàng là bắt buộc',
             'status.in' => 'Trạng thái không hợp lệ (hợp lệ: Pending, Confirmed, Processing, Shipped, Delivered, Cancelled)',
+            'reason.max' => 'Lý do hủy đơn không được vượt quá 500 ký tự',
+            'reason.prohibited_unless' => 'Chỉ được gửi lý do khi hủy đơn hàng',
         ];
     }
 

@@ -8,6 +8,7 @@ use App\Modules\Catalog\Repositories\ProductImageRepository;
 use App\Modules\Catalog\Repositories\ProductRepository;
 use App\Modules\Catalog\Repositories\VariantRepository;
 use App\Shared\Exceptions\BusinessException;
+use App\Shared\Services\CatalogImageUrlService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,8 @@ class ProductService
         protected CategoryRepository $categoryRepository,
         protected VariantRepository $variantRepository,
         protected InventoryRepository $inventoryRepository,
-        protected ProductImageRepository $productImageRepository
+        protected ProductImageRepository $productImageRepository,
+        protected CatalogImageUrlService $catalogImageUrlService
     ) {}
 
     /**
@@ -78,7 +80,7 @@ class ProductService
             }
 
             $primaryImg = $primaryImages->get($prod->id);
-            $imageUrl = $primaryImg ? $this->formatImageUrl($primaryImg->image_path) : null;
+            $imageUrl = $primaryImg ? $this->catalogImageUrlService->format($primaryImg->image_path) : null;
 
             return [
                 'id' => (string) $prod->id,
@@ -135,7 +137,7 @@ class ProductService
         }
 
         $formattedImages = $images->map(function ($img) {
-            $url = $this->formatImageUrl($img->image_path);
+            $url = $this->catalogImageUrlService->format($img->image_path);
 
             return [
                 'id' => (string) $img->id,
@@ -153,7 +155,7 @@ class ProductService
             $qty = (int) $v->quantity;
 
             $vImgs = $variantImages->get($v->id, collect())->map(function ($vi) {
-                $url = $this->formatImageUrl($vi->image_path);
+                $url = $this->catalogImageUrlService->format($vi->image_path);
 
                 return [
                     'id' => (string) $vi->id,
@@ -220,7 +222,7 @@ class ProductService
 
         $items = $products->map(function ($prod) use ($primaryImages, $variants) {
             $primaryImg = $primaryImages->get($prod->id);
-            $imageUrl = $primaryImg ? $this->formatImageUrl($primaryImg->image_path) : null;
+            $imageUrl = $primaryImg ? $this->catalogImageUrlService->format($primaryImg->image_path) : null;
 
             $prodVariants = $variants->get($prod->id, collect());
             $totalStock = $prodVariants->sum('quantity');
@@ -275,7 +277,7 @@ class ProductService
         }
 
         $formattedImages = $images->map(function ($img) {
-            $url = $this->formatImageUrl($img->image_path);
+            $url = $this->catalogImageUrlService->format($img->image_path);
 
             return [
                 'id' => (string) $img->id,
@@ -293,7 +295,7 @@ class ProductService
             $effectivePrice = $salePrice !== null ? $salePrice : $price;
 
             $vImgs = $variantImages->get($v->id, collect())->map(function ($vi) {
-                $url = $this->formatImageUrl($vi->image_path);
+                $url = $this->catalogImageUrlService->format($vi->image_path);
 
                 return [
                     'id' => (string) $vi->id,
@@ -499,11 +501,23 @@ class ProductService
             throw new BusinessException('RESOURCE_NOT_FOUND', 'Sản phẩm không tồn tại', 404);
         }
 
-        // Lưu file vào storage/app/public/products
-        $path = $file->store('products', 'public');
+        $disk = $this->catalogDisk();
+        $path = $file->store('products', $disk);
 
         try {
             $imageId = DB::transaction(function () use ($productId, $path, $isPrimary) {
+                // Khóa product để tránh hai lần upload đồng thời vượt quá giới hạn.
+                DB::table('products')->where('id', $productId)->lockForUpdate()->first();
+                $imageCount = DB::table('product_images')->where('product_id', $productId)->count();
+
+                if ($imageCount >= $this->maxImagesPerProduct()) {
+                    throw new BusinessException(
+                        'PRODUCT_IMAGE_LIMIT_REACHED',
+                        'Mỗi sản phẩm chỉ được có tối đa ' . $this->maxImagesPerProduct() . ' ảnh.',
+                        422
+                    );
+                }
+
                 // Nếu đặt là primary, unset ảnh primary cũ trước trong cùng transaction
                 if ($isPrimary) {
                     $this->productImageRepository->unsetPrimary($productId);
@@ -517,11 +531,11 @@ class ProductService
                 ]);
             });
         } catch (\Throwable $e) {
-            Storage::disk('public')->delete($path);
+            Storage::disk($disk)->delete($path);
             throw $e;
         }
 
-        $url = $this->formatImageUrl($path);
+        $url = $this->catalogImageUrlService->format($path);
 
         return [
             'id' => (string) $imageId,
@@ -551,9 +565,37 @@ class ProductService
         });
 
         // Chỉ xóa file vật lý sau khi transaction commit thành công
-        if ($imagePath && Storage::disk('public')->exists($imagePath)) {
-            Storage::disk('public')->delete($imagePath);
+        $disk = $this->catalogDisk();
+        if ($imagePath && Storage::disk($disk)->exists($imagePath)) {
+            Storage::disk($disk)->delete($imagePath);
         }
+    }
+
+    /**
+     * Chọn một ảnh có sẵn làm ảnh chính, không cần upload lại file.
+     */
+    public function setPrimaryImage(int $imageId): array
+    {
+        $image = DB::transaction(function () use ($imageId) {
+            $image = $this->productImageRepository->findById($imageId);
+            if (!$image) {
+                throw new BusinessException('RESOURCE_NOT_FOUND', 'Hình ảnh không tồn tại', 404);
+            }
+
+            DB::table('products')->where('id', $image->product_id)->lockForUpdate()->first();
+            $this->productImageRepository->unsetPrimary((int) $image->product_id);
+            $this->productImageRepository->setPrimary($imageId);
+
+            return $this->productImageRepository->findById($imageId);
+        });
+
+        return [
+            'id' => (string) $image->id,
+            'product_id' => (string) $image->product_id,
+            'image_path' => $image->image_path,
+            'url' => $this->catalogImageUrlService->format($image->image_path),
+            'is_primary' => true,
+        ];
     }
 
     /**
@@ -602,37 +644,26 @@ class ProductService
     }
 
     /**
-     * Chuyển đổi image_path thành URL tương đối (/storage/... hoặc /assets/...) hoặc URL tuyệt đối
-     */
-    protected function formatImageUrl(?string $imagePath): ?string
-    {
-        if (empty($imagePath)) {
-            return null;
-        }
-
-        if (filter_var($imagePath, FILTER_VALIDATE_URL) || str_starts_with($imagePath, 'http://') || str_starts_with($imagePath, 'https://')) {
-            return $imagePath;
-        }
-
-        $trimmed = ltrim($imagePath, '/');
-        if (str_starts_with($trimmed, 'assets/')) {
-            return '/' . $trimmed;
-        }
-
-        return '/storage/' . $trimmed;
-    }
-
-    /**
-     * Kiểm tra xem QueryException có phải là vi phạm UNIQUE constraint (2627 hoặc 2601) trên SQL Server không
+     * Kiểm tra vi phạm UNIQUE constraint của MySQL.
      */
     private function isUniqueViolation(QueryException $e): bool
     {
         $driverCode = $e->errorInfo[1] ?? null;
-        if ($driverCode === 2627 || $driverCode === 2601) {
+        if ($driverCode === 1062) {
             return true;
         }
 
         $message = $e->getMessage();
-        return str_contains($message, '2627') || str_contains($message, '2601');
+        return str_contains($message, '1062') || str_contains(strtolower($message), 'duplicate entry');
+    }
+
+    private function catalogDisk(): string
+    {
+        return (string) config('catalog.disk', 'public');
+    }
+
+    private function maxImagesPerProduct(): int
+    {
+        return max(1, (int) config('catalog.max_images_per_product', 10));
     }
 }

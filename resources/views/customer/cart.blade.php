@@ -3,7 +3,7 @@
 @section('title', 'Giỏ hàng của bạn - TechShop')
 
 @push('styles')
-<link rel="stylesheet" href="/assets/css/customer-pages.css?v=2.2">
+<link rel="stylesheet" href="/assets/css/customer-pages.css">
 @endpush
 
 @section('content')
@@ -15,7 +15,7 @@
         <strong>Giỏ hàng</strong>
     </div>
 
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="cart-page-header d-flex justify-content-between align-items-center mb-4">
         <div>
             <h1 class="h3 mb-1 fw-bold text-dark">Giỏ hàng của bạn</h1>
             <p class="text-muted small mb-0">Quản lý và điều chỉnh các sản phẩm trước khi thanh toán</p>
@@ -77,7 +77,7 @@
                 </div>
             </div>
 
-            <div class="d-flex justify-content-between align-items-center mt-3">
+            <div class="cart-actions d-flex justify-content-between align-items-center mt-3">
                 <a href="/" class="btn btn-outline-secondary btn-sm px-3 rounded-3">
                     <i class="fa-solid fa-arrow-left me-1"></i> Tiếp tục mua sắm
                 </a>

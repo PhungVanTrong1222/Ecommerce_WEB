@@ -288,9 +288,16 @@ document.addEventListener('DOMContentLoaded', async function () {
             card.className = 'ts-card mb-3';
 
             const statusConfig = badgeMap[order.status] || { label: order.status, class: 'bg-secondary' };
-            const paymentStatusBadge = order.payment_status === 'Paid'
-                ? '<span class="badge bg-success ms-1">Đã thanh toán</span>'
-                : '<span class="badge bg-light text-muted border ms-1">Chưa thanh toán</span>';
+            const paymentStatusMap = {
+                'Paid': '<span class="badge bg-success ms-1">Đã thanh toán</span>',
+                'Pending': order.payment_method === 'VietQR'
+                    ? '<span class="badge bg-warning text-dark ms-1">Chờ đối soát VietQR</span>'
+                    : '<span class="badge bg-light text-muted border ms-1">Chưa thanh toán</span>',
+                'Cancelled': '<span class="badge bg-secondary ms-1">Thanh toán đã hủy</span>',
+                'Failed': '<span class="badge bg-danger ms-1">Thanh toán thất bại</span>'
+            };
+            const paymentStatusBadge = paymentStatusMap[order.payment_status]
+                || '<span class="badge bg-light text-muted border ms-1">Chưa thanh toán</span>';
 
             card.innerHTML = `
                 <div class="ts-card-header py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">

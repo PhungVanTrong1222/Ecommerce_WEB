@@ -15,7 +15,7 @@ return new class extends Migration
             $table->increments('id');
             $table->string('code', 100)->unique();
             $table->string('name', 150);
-            $table->dateTime('created_at', 7);
+            $table->dateTime('created_at', 6);
         });
     }
 

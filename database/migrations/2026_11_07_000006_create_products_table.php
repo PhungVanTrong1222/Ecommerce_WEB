@@ -21,14 +21,19 @@ return new class extends Migration
             $table->text('description')->nullable();
             $table->text('specifications')->nullable();
             $table->string('status', 20)->default('Active');
-            $table->dateTime('created_at', 7);
-            $table->dateTime('updated_at', 7);
+            $table->dateTime('created_at', 6);
+            $table->dateTime('updated_at', 6);
 
             $table->foreign('category_id')->references('id')->on('categories');
         });
 
         DB::statement("ALTER TABLE products ADD CONSTRAINT chk_products_status CHECK (status IN ('Active', 'Inactive'))");
-        DB::statement("ALTER TABLE products ADD CONSTRAINT chk_products_specifications_isjson CHECK (specifications IS NULL OR ISJSON(specifications) = 1)");
+
+        if (DB::getDriverName() === 'sqlsrv') {
+            DB::statement('ALTER TABLE products ADD CONSTRAINT chk_products_specifications_json CHECK (specifications IS NULL OR ISJSON(specifications) = 1)');
+        } else {
+            DB::statement('ALTER TABLE products ADD CONSTRAINT chk_products_specifications_json CHECK (specifications IS NULL OR JSON_VALID(specifications))');
+        }
     }
 
     /**

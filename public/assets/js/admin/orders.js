@@ -17,6 +17,15 @@ document.addEventListener('DOMContentLoaded', function () {
     const orderModalTitle = document.getElementById('orderModalTitle');
     const orderModalBody = document.getElementById('orderModalBody');
     const orderStatusActionButtons = document.getElementById('orderStatusActionButtons');
+    const cancelOrderModal = document.getElementById('cancelAdminOrderModal');
+    const cancelOrderReason = document.getElementById('cancelAdminOrderReason');
+    const btnConfirmAdminCancel = document.getElementById('btnConfirmAdminCancel');
+    let pendingCancellationOrder = null;
+
+    const initialSearch = new URLSearchParams(window.location.search).get('q');
+    if (initialSearch && searchInput && !searchInput.value) {
+        searchInput.value = initialSearch;
+    }
 
     function showModal(modalEl) {
         if (!modalEl) return;
@@ -68,6 +77,64 @@ document.addEventListener('DOMContentLoaded', function () {
             'Cancelled': '<span class="badge bg-secondary px-2 py-1">Đã hủy TT</span>',
         };
         return map[status] || `<span class="badge bg-light text-dark border">${Utils.escapeHtml(status || 'N/A')}</span>`;
+    }
+
+    function getStatusLabel(status) {
+        const map = {
+            'Pending': 'Chờ xử lý',
+            'Confirmed': 'Đã xác nhận',
+            'Processing': 'Đang đóng gói',
+            'Shipped': 'Đang giao',
+            'Delivered': 'Đã giao',
+            'Cancelled': 'Đã hủy',
+        };
+        return map[status] || status || '--';
+    }
+
+    function getHistoryActionLabel(action) {
+        const map = {
+            'checkout_created': 'Khách tạo đơn hàng',
+            'customer_cancelled': 'Khách hủy đơn hàng',
+            'admin_status_updated': 'Admin cập nhật trạng thái đơn',
+            'cod_payment_confirmed': 'Admin xác nhận đã thu COD',
+            'vietqr_confirmed': 'Admin xác nhận tiền VietQR',
+            'vietqr_cancelled': 'Admin hủy đơn VietQR',
+        };
+        return map[action] || action || 'Cập nhật đơn hàng';
+    }
+
+    function renderStatusHistory(history) {
+        if (!history || history.length === 0) {
+            return '<p class="text-muted small mb-0">Chưa có lịch sử thao tác cho đơn hàng này.</p>';
+        }
+
+        return `
+            <div class="list-group list-group-flush border rounded">
+                ${history.map(event => {
+                    const actor = event.actor?.fullname || event.actor?.email || 'Hệ thống';
+                    const transition = event.from_status
+                        ? `${getStatusLabel(event.from_status)} <i class="fas fa-arrow-right mx-1 text-muted"></i> ${getStatusLabel(event.to_status)}`
+                        : getStatusLabel(event.to_status);
+                    const reason = event.reason
+                        ? `<div class="small text-muted mt-1"><strong>Lý do:</strong> ${Utils.escapeHtml(event.reason)}</div>`
+                        : '';
+
+                    return `
+                        <div class="list-group-item py-2">
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <div>
+                                    <div class="fw-semibold small">${Utils.escapeHtml(getHistoryActionLabel(event.action))}</div>
+                                    <div class="small text-dark">${transition}</div>
+                                    <div class="small text-muted">Thực hiện bởi: ${Utils.escapeHtml(actor)}</div>
+                                    ${reason}
+                                </div>
+                                <small class="text-muted text-nowrap">${Utils.formatDate(event.created_at)}</small>
+                            </div>
+                        </div>
+                    `;
+                }).join('')}
+            </div>
+        `;
     }
 
     async function loadOrders(page = 1) {
@@ -255,6 +322,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const payment = order.payment || {};
         const items = order.items || [];
         const user = order.user || {};
+        const history = order.status_history || [];
 
         let attemptsHtml = '';
         if (payment.attempts && payment.attempts.length > 0) {
@@ -321,7 +389,7 @@ document.addEventListener('DOMContentLoaded', function () {
                             </div>
                             ${order.payment_expires_at ? `
                                 <div class="d-flex justify-content-between mb-2 small text-muted">
-                                    <span>Hết hạn thanh toán VNPay:</span>
+                                    <span>Hạn thanh toán:</span>
                                     <span>${Utils.formatDate(order.payment_expires_at)}</span>
                                 </div>
                             ` : ''}
@@ -375,46 +443,67 @@ document.addEventListener('DOMContentLoaded', function () {
                     </tfoot>
                 </table>
             </div>
+
+            <h6 class="font-weight-bold text-dark mb-2 mt-4">
+                <i class="fas fa-clock-rotate-left mr-1"></i> Lịch sử xử lý đơn hàng
+            </h6>
+            ${renderStatusHistory(history)}
         `;
     }
 
-    // State machine buttons
+    function getCancelButton() {
+        return `
+            <button type="button" class="btn btn-danger btn-change-status" data-status="Cancelled">
+                <i class="fas fa-times me-1"></i> Hủy đơn
+            </button>
+        `;
+    }
+
+    // Chỉ render các action hợp lệ với trạng thái đơn và payment hiện tại.
     function renderStateMachineButtons(order) {
         if (!orderStatusActionButtons) return;
+
         const status = order.status;
+        const payment = order.payment || {};
+        const isPendingVietQr = order.payment_method === 'VietQR'
+            && payment.status === 'Pending'
+            && status === 'Pending';
+        const canCancel = payment.status !== 'Paid';
         let buttonsHtml = '';
 
-        if (status === 'Pending') {
+        if (isPendingVietQr) {
+            buttonsHtml = `
+                <div class="alert alert-warning py-2 px-3 mb-0 d-inline-flex align-items-center gap-2 small">
+                    <i class="fas fa-qrcode"></i>
+                    <span>Đơn VietQR đang chờ đối soát. Hãy xử lý tại Quản lý thanh toán.</span>
+                    <a class="btn btn-sm btn-outline-dark" href="/admin/payments">Mở thanh toán</a>
+                </div>
+            `;
+        } else if (status === 'Pending') {
             buttonsHtml = `
                 <button type="button" class="btn btn-success me-2 btn-change-status" data-status="Confirmed">
-                    <i class="fas fa-check me-1"></i> Xác nhận đơn hàng (Confirmed)
+                    <i class="fas fa-check me-1"></i> Xác nhận đơn hàng
                 </button>
-                <button type="button" class="btn btn-danger btn-change-status" data-status="Cancelled">
-                    <i class="fas fa-times me-1"></i> Hủy đơn (Cancelled)
-                </button>
+                ${canCancel ? getCancelButton() : ''}
             `;
         } else if (status === 'Confirmed') {
             buttonsHtml = `
                 <button type="button" class="btn btn-primary me-2 btn-change-status" data-status="Processing">
-                    <i class="fas fa-box-open me-1"></i> Đưa vào đóng gói & xử lý (Processing)
+                    <i class="fas fa-box-open me-1"></i> Đưa vào đóng gói
                 </button>
-                <button type="button" class="btn btn-danger btn-change-status" data-status="Cancelled">
-                    <i class="fas fa-times me-1"></i> Hủy đơn (Cancelled)
-                </button>
+                ${canCancel ? getCancelButton() : ''}
             `;
         } else if (status === 'Processing') {
             buttonsHtml = `
                 <button type="button" class="btn btn-info me-2 btn-change-status" data-status="Shipped">
-                    <i class="fas fa-truck me-1"></i> Giao cho đơn vị vận chuyển (Shipped)
+                    <i class="fas fa-truck me-1"></i> Giao đơn vị vận chuyển
                 </button>
-                <button type="button" class="btn btn-danger btn-change-status" data-status="Cancelled">
-                    <i class="fas fa-times me-1"></i> Hủy đơn (Cancelled)
-                </button>
+                ${canCancel ? getCancelButton() : ''}
             `;
         } else if (status === 'Shipped') {
             buttonsHtml = `
                 <button type="button" class="btn btn-success btn-change-status" data-status="Delivered">
-                    <i class="fas fa-check-double me-1"></i> Đánh dấu Đã giao thành công (Delivered)
+                    <i class="fas fa-check-double me-1"></i> Đánh dấu đã giao
                 </button>
             `;
         } else if (status === 'Delivered') {
@@ -436,39 +525,62 @@ document.addEventListener('DOMContentLoaded', function () {
         orderStatusActionButtons.querySelectorAll('.btn-change-status').forEach(btn => {
             btn.addEventListener('click', async function () {
                 const newStatus = this.getAttribute('data-status');
-                const actionName = this.textContent.trim();
+
+                if (newStatus === 'Cancelled') {
+                    openCancelOrderModal(order);
+                    return;
+                }
 
                 if (!confirm(`Bạn có chắc chắn muốn chuyển trạng thái đơn hàng sang "${newStatus}"?`)) {
                     return;
                 }
 
-                this.disabled = true;
-                const oldText = this.innerHTML;
-                this.innerHTML = '<span class="spinner-border spinner-border-sm mr-1"></span> Đang cập nhật...';
-
-                try {
-                    const res = await ApiClient.patch(`/api/admin/orders/${order.order_number}/status`, {
-                        status: newStatus
-                    });
-
-                    if (res && res.success) {
-                        Utils.showToast('Cập nhật trạng thái đơn hàng thành công!', 'success');
-                        // Reload chi tiết đơn và danh sách
-                        openOrderDetailModal(order.order_number);
-                        loadOrders(currentPage);
-                    } else {
-                        Utils.showToast(res?.error?.message || 'Không thể chuyển trạng thái đơn', 'error');
-                        this.disabled = false;
-                        this.innerHTML = oldText;
-                    }
-                } catch (error) {
-                    Utils.showToast(error.message || 'Lỗi khi cập nhật trạng thái', 'error');
-                    this.disabled = false;
-                    this.innerHTML = oldText;
-                }
+                await updateOrderStatus(order, newStatus, this);
             });
         });
     }
+
+    function openCancelOrderModal(order) {
+        pendingCancellationOrder = order;
+        if (cancelOrderReason) {
+            cancelOrderReason.value = '';
+            cancelOrderReason.classList.remove('is-invalid');
+        }
+        showModal(cancelOrderModal);
+    }
+
+    async function updateOrderStatus(order, newStatus, button, reason = null) {
+        button.disabled = true;
+        const oldText = button.innerHTML;
+        button.innerHTML = '<span class="spinner-border spinner-border-sm mr-1"></span> Đang cập nhật...';
+
+        try {
+            const payload = { status: newStatus };
+            if (newStatus === 'Cancelled') payload.reason = reason;
+
+            await ApiClient.patch(`/api/admin/orders/${encodeURIComponent(order.order_number)}/status`, payload);
+            Utils.showToast('Cập nhật trạng thái đơn hàng thành công!', 'success');
+            hideModal(cancelOrderModal);
+            await openOrderDetailModal(order.order_number);
+            await loadOrders(currentPage);
+        } catch (error) {
+            Utils.showToast(error.message || 'Lỗi khi cập nhật trạng thái', 'error');
+            button.disabled = false;
+            button.innerHTML = oldText;
+        }
+    }
+
+    btnConfirmAdminCancel?.addEventListener('click', async function () {
+        const reason = (cancelOrderReason?.value || '').trim();
+        if (!reason) {
+            cancelOrderReason?.classList.add('is-invalid');
+            return;
+        }
+        cancelOrderReason?.classList.remove('is-invalid');
+
+        if (!pendingCancellationOrder) return;
+        await updateOrderStatus(pendingCancellationOrder, 'Cancelled', this, reason);
+    });
 
     btnFilter?.addEventListener('click', () => loadOrders(1));
     btnReload?.addEventListener('click', () => loadOrders(currentPage));

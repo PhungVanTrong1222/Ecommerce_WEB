@@ -3,7 +3,7 @@
 @section('title', 'Đăng nhập tài khoản - TechShop')
 
 @push('styles')
-<link rel="stylesheet" href="/assets/css/customer-pages.css?v=2.2">
+<link rel="stylesheet" href="/assets/css/customer-pages.css">
 @endpush
 
 @section('content')
@@ -47,6 +47,30 @@
             <div class="text-center mt-4 pt-3 border-top" style="border-color: #f1f5f9;">
                 <span class="text-muted small">Chưa có tài khoản?</span>
                 <a href="/register" class="fw-bold text-primary text-decoration-none ms-1 small">Đăng ký ngay</a>
+            </div>
+
+            <!-- Gợi ý tài khoản demo -->
+            <div class="demo-accounts-box">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="text-muted fw-bold" style="font-size: 11px; letter-spacing: 0.5px;">TÀI KHOẢN MẪU DÙNG THỬ</span>
+                    <span class="badge bg-primary-subtle text-primary" style="font-size: 10px;">Click 1 chạm để điền</span>
+                </div>
+                <div class="d-grid gap-2">
+                    <div class="demo-account-pill btn-fill-demo" data-email="customer@example.com" data-pwd="customer123">
+                        <div>
+                            <div class="fw-bold text-dark small">Khách hàng: customer@example.com</div>
+                            <div class="text-muted" style="font-size: 11px;">Mật khẩu: customer123</div>
+                        </div>
+                        <span class="badge bg-light text-primary border">Chọn</span>
+                    </div>
+                    <div class="demo-account-pill btn-fill-demo" data-email="admin@techshop.vn" data-pwd="admin123">
+                        <div>
+                            <div class="fw-bold text-dark small">Admin: admin@techshop.vn</div>
+                            <div class="text-muted" style="font-size: 11px;">Mật khẩu: admin123</div>
+                        </div>
+                        <span class="badge bg-light text-dark border">Chọn</span>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

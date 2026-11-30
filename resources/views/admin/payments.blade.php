@@ -8,7 +8,7 @@
     <div class="admin-page-header d-flex justify-content-between align-items-center mb-4">
         <div>
             <h1 class="page-title h3 mb-1 fw-bold">Quản lý Thanh toán</h1>
-            <p class="text-muted mb-0">Theo dõi toàn bộ dòng tiền, giao dịch cổng VNPay và xác nhận thu tiền COD</p>
+            <p class="text-muted mb-0">Theo dõi thanh toán COD và chuyển khoản VietQR</p>
         </div>
         <div>
             <button class="btn btn-outline-primary" id="btnReloadPayments">
@@ -31,7 +31,7 @@
                     <select id="paymentMethodFilter" class="form-select">
                         <option value="">Tất cả phương thức</option>
                         <option value="COD">Tiền mặt khi nhận hàng (COD)</option>
-                        <option value="VNPay">Cổng thanh toán VNPay</option>
+                        <option value="VietQR">Chuyển khoản VietQR</option>
                     </select>
                 </div>
                 <div class="col-md-3 mb-2 mb-md-0">
@@ -67,7 +67,7 @@
                             <th class="text-center" style="width: 140px;">Trạng thái TT</th>
                             <th class="text-center" style="width: 140px;">Trạng thái đơn</th>
                             <th>Thời gian thanh toán</th>
-                            <th class="text-end" style="width: 180px;">Hành động</th>
+                            <th class="text-end" style="width: 300px;">Hành động</th>
                         </tr>
                     </thead>
                     <tbody id="paymentsTableBody">

@@ -9,13 +9,13 @@ use Illuminate\Support\Facades\DB;
 class OrderRepository
 {
     /**
-     * Escape ký tự đặc biệt trong LIKE cho SQL Server
+     * Escape ký tự đặc biệt trong LIKE.
      */
     protected function escapeLike(string $value): string
     {
         return str_replace(
-            ['[', '%', '_'],
-            ['[[]', '[%]', '[_]'],
+            ['\\', '%', '_'],
+            ['\\\\', '\\%', '\\_'],
             $value
         );
     }
@@ -32,6 +32,8 @@ class OrderRepository
             'user_id' => $data['user_id'],
             'status' => $data['status'] ?? 'Pending',
             'subtotal' => $data['subtotal'],
+            'voucher_code' => $data['voucher_code'] ?? null,
+            'discount_amount' => $data['discount_amount'] ?? 0,
             'shipping_fee' => $data['shipping_fee'] ?? 0,
             'total_amount' => $data['total_amount'],
             'shipping_address_snapshot' => $data['shipping_address_snapshot'],
@@ -91,10 +93,7 @@ class OrderRepository
      */
     public function findOrderByIdForUpdate(int $id): ?object
     {
-        return DB::selectOne(
-            "SELECT * FROM orders WITH (UPDLOCK, ROWLOCK) WHERE id = ?",
-            [$id]
-        );
+        return DB::table('orders')->where('id', $id)->lockForUpdate()->first();
     }
 
     /**
@@ -110,10 +109,7 @@ class OrderRepository
      */
     public function findOrderByNumberForUpdate(string $orderNumber): ?object
     {
-        return DB::selectOne(
-            "SELECT * FROM orders WITH (UPDLOCK, ROWLOCK) WHERE order_number = ?",
-            [$orderNumber]
-        );
+        return DB::table('orders')->where('order_number', $orderNumber)->lockForUpdate()->first();
     }
 
     /**
@@ -132,10 +128,11 @@ class OrderRepository
      */
     public function findUserOrderByNumberForUpdate(int $userId, string $orderNumber): ?object
     {
-        return DB::selectOne(
-            "SELECT * FROM orders WITH (UPDLOCK, ROWLOCK) WHERE order_number = ? AND user_id = ?",
-            [$orderNumber, $userId]
-        );
+        return DB::table('orders')
+            ->where('order_number', $orderNumber)
+            ->where('user_id', $userId)
+            ->lockForUpdate()
+            ->first();
     }
 
     /**
@@ -194,6 +191,8 @@ class OrderRepository
                 'orders.order_number',
                 'orders.status as order_status',
                 'orders.subtotal',
+                'orders.voucher_code',
+                'orders.discount_amount',
                 'orders.shipping_fee',
                 'orders.total_amount',
                 'orders.payment_method',
@@ -258,6 +257,8 @@ class OrderRepository
                 'users.email as user_email',
                 'orders.status as order_status',
                 'orders.subtotal',
+                'orders.voucher_code',
+                'orders.discount_amount',
                 'orders.shipping_fee',
                 'orders.total_amount',
                 'orders.payment_method',
@@ -292,17 +293,4 @@ class OrderRepository
             ->get();
     }
 
-    /**
-     * Tìm danh sách các đơn hàng VNPay quá hạn thanh toán chưa được xác nhận
-     */
-    public function findExpiredUnpaidOrders(): Collection
-    {
-        return collect(DB::select(
-            "SELECT * FROM orders 
-             WHERE status = 'Pending' 
-               AND payment_method = 'VNPay' 
-               AND payment_expires_at IS NOT NULL 
-               AND payment_expires_at <= SYSUTCDATETIME()"
-        ));
-    }
 }

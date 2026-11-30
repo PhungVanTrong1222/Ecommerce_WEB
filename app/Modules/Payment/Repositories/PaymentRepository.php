@@ -9,13 +9,13 @@ use Illuminate\Support\Facades\DB;
 class PaymentRepository
 {
     /**
-     * Escape ký tự đặc biệt trong LIKE cho SQL Server
+     * Escape ký tự đặc biệt trong LIKE.
      */
     protected function escapeLike(string $value): string
     {
         return str_replace(
-            ['[', '%', '_'],
-            ['[[]', '[%]', '[_]'],
+            ['\\', '%', '_'],
+            ['\\\\', '\\%', '\\_'],
             $value
         );
     }
@@ -29,14 +29,11 @@ class PaymentRepository
     }
 
     /**
-     * Tìm payment theo order_id và khóa dòng với UPDLOCK, ROWLOCK
+     * Tìm payment theo order_id và khóa dòng.
      */
     public function findPaymentByOrderIdForUpdate(int $orderId): ?object
     {
-        return DB::selectOne(
-            "SELECT * FROM payments WITH (UPDLOCK, ROWLOCK) WHERE order_id = ?",
-            [$orderId]
-        );
+        return DB::table('payments')->where('order_id', $orderId)->lockForUpdate()->first();
     }
 
     /**
@@ -48,14 +45,11 @@ class PaymentRepository
     }
 
     /**
-     * Tìm payment theo ID và khóa dòng với UPDLOCK, ROWLOCK
+     * Tìm payment theo ID và khóa dòng.
      */
     public function findPaymentByIdForUpdate(int $paymentId): ?object
     {
-        return DB::selectOne(
-            "SELECT * FROM payments WITH (UPDLOCK, ROWLOCK) WHERE id = ?",
-            [$paymentId]
-        );
+        return DB::table('payments')->where('id', $paymentId)->lockForUpdate()->first();
     }
 
     /**
@@ -101,10 +95,10 @@ class PaymentRepository
      */
     public function findAttemptByRefForUpdate(string $txnRef): ?object
     {
-        return DB::selectOne(
-            "SELECT * FROM payment_attempts WITH (UPDLOCK, ROWLOCK) WHERE transaction_reference = ?",
-            [$txnRef]
-        );
+        return DB::table('payment_attempts')
+            ->where('transaction_reference', $txnRef)
+            ->lockForUpdate()
+            ->first();
     }
 
     /**

@@ -3,7 +3,7 @@
 @section('title', 'Tất cả sản phẩm - TechShop')
 
 @push('styles')
-<link rel="stylesheet" href="/assets/css/storefront-pages.css?v=2.2">
+<link rel="stylesheet" href="/assets/css/storefront-pages.css">
 @endpush
 
 @section('content')
@@ -94,6 +94,19 @@
 
         <!-- 2. Danh sách sản phẩm bên phải (Main Content) -->
         <main class="catalog-main">
+            <section id="ai-recommendation-panel" class="ai-recommendation-panel d-none" aria-live="polite">
+                <div class="ai-recommendation-heading">
+                    <div>
+                        <span class="ai-recommendation-eyebrow"><i class="fa-solid fa-wand-magic-sparkles"></i> Gợi ý thông minh</span>
+                        <h2>Chọn nhanh theo nhu cầu của bạn</h2>
+                        <p id="ai-recommendation-summary">Đang phân tích từ khóa tìm kiếm...</p>
+                    </div>
+                    <span class="ai-recommendation-note">Dựa trên catalog TechShop</span>
+                </div>
+                <div id="ai-recommendation-signals" class="ai-recommendation-signals"></div>
+                <div id="ai-recommendation-list" class="ai-recommendation-list"></div>
+            </section>
+
             <!-- Toolbar: Results Count, Active Chips, Sort Dropdown -->
             <div class="catalog-toolbar">
                 <div class="toolbar-left d-flex align-items-center">
@@ -144,5 +157,6 @@
 @endsection
 
 @push('scripts')
+<script src="/assets/js/pages/product-recommendations.js"></script>
 <script src="/assets/js/pages/products.js"></script>
 @endpush

@@ -1,50 +1,42 @@
 services:
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: ecommerce_app
-    restart: unless-stopped
+    build: .
     working_dir: /var/www/html
     volumes:
       - ./:/var/www/html
     ports:
-      - "${APP_PORT:-8080}:8000"
+      - "${APP_PORT:-8000}:8000"
     environment:
-      - DB_CONNECTION=sqlsrv
-      - DB_HOST=sqlserver
-      - DB_PORT=1433
-      - DB_DATABASE=ecommerce
-      - DB_USERNAME=sa
-      - DB_PASSWORD=Ecommerce@2026!
-      - DB_ENCRYPT=no
-      - DB_TRUST_SERVER_CERTIFICATE=true
-      - APP_TIMEZONE=UTC
-      - PHP_CLI_SERVER_WORKERS=8
+      DB_CONNECTION: sqlsrv
+      DB_HOST: sqlserver
+      DB_PORT: 1433
+      DB_DATABASE: ${DB_DATABASE:-TechShopDB}
+      DB_USERNAME: sa
+      DB_PASSWORD: ${MSSQL_SA_PASSWORD:-TechShop@2026Strong!}
+      DB_ENCRYPT: "yes"
+      DB_TRUST_SERVER_CERTIFICATE: "true"
+      TECHSHOP_USE_SQLSRV_SP: ${TECHSHOP_USE_SQLSRV_SP:-true}
+      APP_TIMEZONE: Asia/Ho_Chi_Minh
     depends_on:
-      - sqlserver
-    networks:
-      - ecommerce_network
+      sqlserver:
+        condition: service_healthy
 
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
-    container_name: ecommerce_sqlserver
-    restart: unless-stopped
     environment:
-      - ACCEPT_EULA=Y
-      - MSSQL_SA_PASSWORD=Ecommerce@2026!
-      - MSSQL_PID=Developer
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Express
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:-TechShop@2026Strong!}
     ports:
-      - "1433:1433"
+      - "${MSSQL_PORT:-1433}:1433"
     volumes:
       - sqlserver_data:/var/opt/mssql
-    networks:
-      - ecommerce_network
+      - ./database/sql:/var/opt/mssql/scripts:ro
+    healthcheck:
+      test: ["/opt/mssql-tools18/bin/sqlcmd", "-S", "localhost", "-U", "sa", "-P", "${MSSQL_SA_PASSWORD:-TechShop@2026Strong!}", "-C", "-Q", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
 
 volumes:
   sqlserver_data:
-    driver: local
-
-networks:
-  ecommerce_network:
-    driver: bridge

@@ -3,7 +3,7 @@
 use App\Shared\Exceptions\BusinessException;
 use App\Shared\Helpers\ApiResponse;
 use App\Shared\Middleware\CheckPermission;
-use App\Shared\Middleware\EnsureAdminWeb;
+use App\Shared\Middleware\EnsureAdminWebAccess;
 use App\Shared\Middleware\EnsureUserActive;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
@@ -14,6 +14,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -37,8 +38,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'permission' => CheckPermission::class,
             'active' => EnsureUserActive::class,
+            'admin.web' => EnsureAdminWebAccess::class,
             'EnsureUserActive' => EnsureUserActive::class,
-            'admin.web' => EnsureAdminWeb::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -53,6 +54,16 @@ return Application::configure(basePath: dirname(__DIR__))
                     $e->getMessage(),
                     $e->getHttpStatus(),
                     $e->getDetails()
+                );
+            }
+        });
+
+        $exceptions->render(function (HttpException $e, Request $request) {
+            if ($e->getStatusCode() === 419 && ($request->is('api/*') || $request->expectsJson())) {
+                return ApiResponse::error(
+                    'CSRF_TOKEN_MISMATCH',
+                    'Phiên bảo mật đã hết hạn. Vui lòng thử lại.',
+                    419
                 );
             }
         });

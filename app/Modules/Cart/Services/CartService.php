@@ -4,6 +4,7 @@ namespace App\Modules\Cart\Services;
 
 use App\Modules\Cart\Repositories\CartRepository;
 use App\Shared\Exceptions\BusinessException;
+use App\Shared\Services\CatalogImageUrlService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
@@ -11,7 +12,8 @@ use Illuminate\Support\Facades\DB;
 class CartService
 {
     public function __construct(
-        protected CartRepository $cartRepository
+        protected CartRepository $cartRepository,
+        protected CatalogImageUrlService $catalogImageUrlService
     ) {}
 
     /**
@@ -87,15 +89,7 @@ class CartService
 
             $itemSubtotal = $isAvailable ? (float) ($effectivePrice * $quantity) : 0.0;
 
-            $imageUrl = null;
-            if ($item->image_path) {
-                if (filter_var($item->image_path, FILTER_VALIDATE_URL) || str_starts_with($item->image_path, 'http://') || str_starts_with($item->image_path, 'https://')) {
-                    $imageUrl = $item->image_path;
-                } else {
-                    $trimmed = ltrim($item->image_path, '/');
-                    $imageUrl = str_starts_with($trimmed, 'assets/') ? '/' . $trimmed : '/storage/' . $trimmed;
-                }
-            }
+            $imageUrl = $this->catalogImageUrlService->format($item->image_path);
 
             $formattedItems[] = [
                 'id' => (string) $item->cart_item_id,

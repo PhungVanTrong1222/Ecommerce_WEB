@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
 
     <!-- Admin Dedicated Stylesheet -->
-    <link rel="stylesheet" href="/assets/css/admin.css?v=2.2">
+    <link rel="stylesheet" href="/assets/css/admin.css">
 
     @stack('styles')
 </head>
@@ -29,7 +29,7 @@
 
 <div class="admin-layout">
     <!-- Sidebar -->
-    <aside class="admin-sidebar">
+    <aside class="admin-sidebar" id="adminSidebar" aria-label="Điều hướng quản trị">
         <div class="admin-brand">
             <i class="fa-solid fa-bolt"></i> TechShop Admin
         </div>
@@ -52,6 +52,9 @@
             <a href="/admin/payments" class="{{ request()->is('admin/payments*') ? 'active' : '' }}">
                 <i class="fa-solid fa-credit-card"></i> Thanh toán
             </a>
+            <a href="/admin/vouchers" class="{{ request()->is('admin/vouchers*') ? 'active' : '' }}">
+                <i class="fa-solid fa-ticket"></i> Mã giảm giá
+            </a>
             <a href="/admin/users" class="{{ request()->is('admin/users*') ? 'active' : '' }}">
                 <i class="fa-solid fa-users"></i> Người dùng
             </a>
@@ -66,13 +69,26 @@
             </a>
         </nav>
     </aside>
+    <div class="admin-sidebar-overlay" id="adminSidebarOverlay" aria-hidden="true"></div>
 
     <!-- Admin Content Area -->
     <div class="admin-content">
         <!-- Top bar -->
         <header class="admin-topbar">
-            <div>
-                <h2>@yield('page_title', 'Hệ thống quản trị')</h2>
+            <div class="admin-topbar-title">
+                <button
+                    type="button"
+                    class="admin-nav-toggle"
+                    id="adminNavToggle"
+                    aria-label="Mở menu quản trị"
+                    aria-controls="adminSidebar"
+                    aria-expanded="false"
+                >
+                    <i class="fa-solid fa-bars" aria-hidden="true"></i>
+                </button>
+                <div>
+                    <h2>@yield('page_title', 'Hệ thống quản trị')</h2>
+                </div>
             </div>
             <div class="admin-user-pill">
                 <div class="admin-user-avatar" id="adminAvatarInitial">A</div>
@@ -105,18 +121,17 @@
 <script src="/assets/js/services/catalogService.js"></script>
 <script src="/assets/js/services/cartService.js"></script>
 <script src="/assets/js/services/orderService.js"></script>
-<script src="/assets/js/services/paymentService.js"></script>
 <script src="/assets/js/services/adminService.js"></script>
 
 <!-- Auth Protection -->
 <script src="/assets/js/core/auth.js"></script>
+<script src="/assets/js/admin/layout.js"></script>
 <script>
     document.addEventListener('DOMContentLoaded', async function() {
         try {
             // Kiểm tra quyền Admin, redirect về /login nếu không đủ quyền
-            const isOk = await window.AppAuth.requireAdmin();
-            const user = window.AppAuth.getUser();
-            if (isOk && user) {
+            const user = await window.AppAuth.requireAdmin();
+            if (user) {
                 const nameEl = document.getElementById('adminUserName');
                 const roleEl = document.getElementById('adminUserRole');
                 const avatarEl = document.getElementById('adminAvatarInitial');

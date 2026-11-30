@@ -1,163 +1,135 @@
 @extends('layouts.app')
 
-@section('title', 'TechShop - Thế giới công nghệ chính hãng, điện thoại, laptop, phụ kiện')
+@section('title', 'TechShop - Thiết bị công nghệ chính hãng')
 
 @push('styles')
-<link rel="stylesheet" href="/assets/css/storefront-pages.css?v=2.2">
+<link rel="stylesheet" href="/assets/css/storefront-pages.css">
 @endpush
 
 @section('content')
-<div class="home-page">
-    <!-- 1. Hero Banners: Slider 3 ảnh + 2 Side Banners -->
-    <section class="hero-banners">
-        <div class="hero-slider" id="heroSlider">
-            <div class="slides" id="heroSlides">
-                <div class="slide">
-                    <img src="/assets/images/banner_iphone.png" alt="iPhone 15 Pro Max" onerror="this.src='https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=1200&q=80'">
-                    <div class="slide-overlay"></div>
-                    <div class="slide-content">
-                        <span class="slide-badge">Siêu phẩm 2026</span>
-                        <h2>iPhone 15 Pro Max</h2>
-                        <p>Khung Titan chuẩn hàng không vũ trụ. Chip Apple A17 Pro đỉnh cao hiệu năng đồ họa.</p>
-                        <a href="/products?category=dien-thoai" class="btn btn-primary btn-lg">Khám phá ngay <i class="fa-solid fa-arrow-right"></i></a>
-                    </div>
-                </div>
-                <div class="slide">
-                    <img src="/assets/images/banner_macbook.png" alt="MacBook Air M3" onerror="this.src='https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=1200&q=80'">
-                    <div class="slide-overlay"></div>
-                    <div class="slide-content">
-                        <span class="slide-badge">Mỏng nhẹ ấn tượng</span>
-                        <h2>MacBook Air M3</h2>
-                        <p>Hiệu năng vượt bậc với chip M3 tân tiến. Thời lượng pin bền bỉ tới 18 giờ làm việc.</p>
-                        <a href="/products?category=laptop" class="btn btn-primary btn-lg">Mua ngay <i class="fa-solid fa-arrow-right"></i></a>
-                    </div>
-                </div>
-                <div class="slide">
-                    <img src="/assets/images/banner_sale.png" alt="Đại tiệc công nghệ" onerror="this.src='https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=1200&q=80'">
-                    <div class="slide-overlay"></div>
-                    <div class="slide-content">
-                        <span class="slide-badge">Flash Sale đặc biệt</span>
-                        <h2>Lễ hội giảm giá sốc</h2>
-                        <p>Ưu đãi đến 30% cho hàng loạt điện thoại, tablet, tai nghe và phụ kiện công nghệ.</p>
-                        <a href="/products?sort=price_asc" class="btn btn-primary btn-lg">Xem khuyến mãi <i class="fa-solid fa-arrow-right"></i></a>
-                    </div>
-                </div>
-            </div>
-            <button class="slider-arrow prev" id="sliderPrevBtn" aria-label="Slide trước"><i class="fa-solid fa-chevron-left"></i></button>
-            <button class="slider-arrow next" id="sliderNextBtn" aria-label="Slide tiếp theo"><i class="fa-solid fa-chevron-right"></i></button>
-            <div class="slider-dots" id="sliderDots">
-                <button class="dot active" data-index="0" aria-label="Slide 1"></button>
-                <button class="dot" data-index="1" aria-label="Slide 2"></button>
-                <button class="dot" data-index="2" aria-label="Slide 3"></button>
+<div class="home-editorial">
+    <section class="editorial-hero" id="editorialHero" aria-labelledby="editorialHeroTitle">
+        <div class="editorial-hero-copy">
+            <p class="editorial-eyebrow" id="editorialHeroEyebrow">Lựa chọn nổi bật</p>
+            <h1 id="editorialHeroTitle">Công nghệ phù hợp với nhịp sống của bạn.</h1>
+            <p class="editorial-hero-description" id="editorialHeroDescription">Khám phá những thiết bị đang có mặt tại TechShop.</p>
+            <p class="editorial-price" id="editorialHeroPrice" aria-live="polite"></p>
+            <div class="editorial-actions">
+                <a class="editorial-button editorial-button-primary" id="editorialHeroPrimaryCta" href="/products">Khám phá sản phẩm</a>
+                <a class="editorial-button editorial-button-secondary" id="editorialHeroSecondaryCta" href="/products">Xem tất cả sản phẩm</a>
             </div>
         </div>
-
-        <div class="hero-side-banners">
-            <a href="/products?category=phu-kien" class="side-banner side-banner-1">
-                <div class="side-banner-content">
-                    <span class="side-banner-tag">Giảm đến 25%</span>
-                    <h4>Phụ kiện công nghệ</h4>
-                    <p class="side-banner-desc">Chuột, phím, tai nghe chất lượng cao</p>
-                    <span class="side-banner-link">Mua ngay →</span>
-                </div>
-                <div class="side-banner-icon"><i class="fa-solid fa-headphones"></i></div>
-            </a>
-            <a href="/products?category=laptop" class="side-banner side-banner-2">
-                <div class="side-banner-content">
-                    <span class="side-banner-tag">Hàng mới về</span>
-                    <h4>Laptop doanh nhân & Gaming</h4>
-                    <p class="side-banner-desc">Dell XPS, ROG Zephyrus cấu hình khủng</p>
-                    <span class="side-banner-link">Khám phá →</span>
-                </div>
-                <div class="side-banner-icon"><i class="fa-solid fa-laptop"></i></div>
-            </a>
+        <div class="editorial-hero-visual" id="editorialHeroVisual" aria-hidden="true">
+            <div class="editorial-image-placeholder"><i class="fa-solid fa-mobile-screen-button"></i></div>
         </div>
     </section>
 
-    <!-- 2. Danh mục sản phẩm (Categories Grid) -->
-    <section class="categories-section">
-        <div class="section-title">
-            <h2><i class="fa-solid fa-shapes"></i> Danh mục sản phẩm</h2>
-            <a href="/products">Xem tất cả <i class="fa-solid fa-arrow-right"></i></a>
+    <section class="editorial-campaigns" aria-label="Khám phá nổi bật">
+        <article class="editorial-campaign-card editorial-campaign-laptop" id="editorialCampaignLaptop">
+            <div class="editorial-campaign-copy">
+                <p class="editorial-eyebrow">Laptop</p>
+                <h2>Hiệu năng cho nhịp làm việc của bạn.</h2>
+                <p>Khám phá các mẫu laptop đang có tại TechShop.</p>
+                <a class="editorial-text-link" href="/products?category=laptop">Khám phá laptop <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+            </div>
+            <div class="editorial-campaign-image" aria-hidden="true"></div>
+        </article>
+        <article class="editorial-campaign-card editorial-campaign-audio" id="editorialCampaignAudio">
+            <div class="editorial-campaign-copy">
+                <p class="editorial-eyebrow">Âm thanh</p>
+                <h2>Âm thanh cho từng khoảnh khắc.</h2>
+                <p>Chọn tai nghe phù hợp cho công việc, giải trí và di chuyển.</p>
+                <a class="editorial-text-link" href="/products?category=am-thanh">Khám phá âm thanh <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+            </div>
+            <div class="editorial-campaign-image" aria-hidden="true"></div>
+        </article>
+    </section>
+
+    <section class="editorial-section editorial-categories-section" aria-labelledby="categorySectionTitle">
+        <div class="editorial-section-heading">
+            <div>
+                <p class="editorial-eyebrow">Khám phá</p>
+                <h2 id="categorySectionTitle">Chọn theo nhu cầu của bạn.</h2>
+            </div>
+            <a class="editorial-text-link" href="/products">Xem tất cả <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
         </div>
-        <div class="category-grid" id="categoryGrid">
-            <!-- Nạp động từ home.js -->
-            <div class="category-card skeleton-card"><div class="skeleton-icon" style="width:52px;height:52px;border-radius:50%;margin-bottom:12px;"></div><span class="skeleton-text" style="width:70%;"></span></div>
-            <div class="category-card skeleton-card"><div class="skeleton-icon" style="width:52px;height:52px;border-radius:50%;margin-bottom:12px;"></div><span class="skeleton-text" style="width:70%;"></span></div>
-            <div class="category-card skeleton-card"><div class="skeleton-icon" style="width:52px;height:52px;border-radius:50%;margin-bottom:12px;"></div><span class="skeleton-text" style="width:70%;"></span></div>
-            <div class="category-card skeleton-card"><div class="skeleton-icon" style="width:52px;height:52px;border-radius:50%;margin-bottom:12px;"></div><span class="skeleton-text" style="width:70%;"></span></div>
-            <div class="category-card skeleton-card"><div class="skeleton-icon" style="width:52px;height:52px;border-radius:50%;margin-bottom:12px;"></div><span class="skeleton-text" style="width:70%;"></span></div>
-            <div class="category-card skeleton-card"><div class="skeleton-icon" style="width:52px;height:52px;border-radius:50%;margin-bottom:12px;"></div><span class="skeleton-text" style="width:70%;"></span></div>
+        <div class="editorial-category-grid" id="categoryGrid" aria-live="polite">
+            <div class="category-card skeleton-card"><div class="skeleton-icon"></div><span class="skeleton-text"></span></div>
+            <div class="category-card skeleton-card"><div class="skeleton-icon"></div><span class="skeleton-text"></span></div>
+            <div class="category-card skeleton-card"><div class="skeleton-icon"></div><span class="skeleton-text"></span></div>
+            <div class="category-card skeleton-card"><div class="skeleton-icon"></div><span class="skeleton-text"></span></div>
         </div>
     </section>
 
-    <!-- 3. Khu vực: Giảm giá sốc -->
-    <section class="products-section" id="flashSaleSection">
-        <div class="section-title">
-            <h2><i class="fa-solid fa-fire" style="color: #e11d48;"></i> Giảm giá sốc</h2>
-            <a href="/products?sort=price_asc">Xem tất cả <i class="fa-solid fa-chevron-right"></i></a>
+    <section class="editorial-section" id="flashSaleSection" aria-labelledby="flashSaleTitle">
+        <div class="editorial-section-heading">
+            <div>
+                <p class="editorial-eyebrow editorial-eyebrow-sale">Ưu đãi hiện có</p>
+                <h2 id="flashSaleTitle">Giảm giá đáng chú ý.</h2>
+            </div>
+            <a class="editorial-text-link" href="/products?sort=price_asc">Xem tất cả <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
         </div>
-        <div class="product-grid" id="flashSaleGrid">
-            <!-- Render động từ home.js -->
+        <div class="product-grid" id="flashSaleGrid" aria-live="polite"></div>
+    </section>
+
+    <section class="editorial-section" id="newProductsSection" aria-labelledby="newProductsTitle">
+        <div class="editorial-section-heading">
+            <div>
+                <p class="editorial-eyebrow">Vừa cập nhật</p>
+                <h2 id="newProductsTitle">Sản phẩm mới nhất.</h2>
+            </div>
+            <a class="editorial-text-link" href="/products?sort=newest">Xem tất cả <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+        </div>
+        <div class="product-grid" id="newProductsGrid" aria-live="polite"></div>
+    </section>
+
+    <section class="editorial-section" id="premiumProductsSection" aria-labelledby="premiumProductsTitle">
+        <div class="editorial-section-heading">
+            <div>
+                <p class="editorial-eyebrow">Lựa chọn cao cấp</p>
+                <h2 id="premiumProductsTitle">Thiết bị dành cho điều bạn yêu thích.</h2>
+            </div>
+            <a class="editorial-text-link" href="/products?sort=price_desc">Xem tất cả <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+        </div>
+        <div class="product-grid" id="premiumProductsGrid" aria-live="polite"></div>
+    </section>
+
+    <section class="editorial-assurance" aria-labelledby="assuranceTitle">
+        <div class="editorial-assurance-heading">
+            <p class="editorial-eyebrow">TechShop</p>
+            <h2 id="assuranceTitle">Mua sắm rõ ràng, theo dõi dễ dàng.</h2>
+        </div>
+        <div class="editorial-assurance-grid">
+            <article><i class="fa-solid fa-credit-card" aria-hidden="true"></i><h3>Thanh toán linh hoạt</h3><p>Chọn thanh toán khi nhận hàng hoặc chuyển khoản VietQR khi tạo đơn.</p></article>
+            <article><i class="fa-solid fa-receipt" aria-hidden="true"></i><h3>Theo dõi đơn hàng</h3><p>Xem trạng thái đơn và thông tin thanh toán trong tài khoản của bạn.</p></article>
+            <article><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i><h3>Thông tin còn hàng</h3><p>Sản phẩm hiển thị trạng thái khả dụng dựa trên dữ liệu tồn kho hiện có.</p></article>
+            <article><i class="fa-solid fa-headset" aria-hidden="true"></i><h3>Hỗ trợ đơn hàng</h3><p>Liên hệ TechShop khi cần hỗ trợ về đơn hàng hoặc thanh toán.</p></article>
         </div>
     </section>
 
-    <!-- 4. Khu vực: Sản phẩm mới nhất -->
-    <section class="products-section" id="newProductsSection">
-        <div class="section-title">
-            <h2><i class="fa-solid fa-star" style="color: #f59e0b;"></i> Sản phẩm mới nhất</h2>
-            <a href="/products?sort=newest">Xem tất cả <i class="fa-solid fa-chevron-right"></i></a>
-        </div>
-        <div class="product-grid" id="newProductsGrid">
-            <!-- Render động từ home.js -->
-        </div>
+    <section class="editorial-how-it-works" aria-labelledby="howItWorksTitle">
+        <div class="editorial-section-heading"><div><p class="editorial-eyebrow">Bắt đầu thật đơn giản</p><h2 id="howItWorksTitle">Từ lựa chọn đến theo dõi đơn hàng.</h2></div></div>
+        <ol class="editorial-steps">
+            <li><span>01</span><div><h3>Chọn sản phẩm</h3><p>Tìm theo danh mục, thương hiệu hoặc nhu cầu.</p></div></li>
+            <li><span>02</span><div><h3>Thêm vào giỏ</h3><p>Kiểm tra biến thể, số lượng và tổng tiền.</p></div></li>
+            <li><span>03</span><div><h3>Chọn thanh toán</h3><p>Hoàn tất đơn bằng COD hoặc VietQR.</p></div></li>
+            <li><span>04</span><div><h3>Theo dõi đơn</h3><p>Xem tiến trình xử lý trong tài khoản.</p></div></li>
+        </ol>
     </section>
 
-    <!-- 5. Khu vực: Sản phẩm cao cấp nổi bật -->
-    <section class="products-section" id="premiumProductsSection">
-        <div class="section-title">
-            <h2><i class="fa-solid fa-crown" style="color: #8b5cf6;"></i> Sản phẩm cao cấp nổi bật</h2>
-            <a href="/products?sort=price_desc">Xem tất cả <i class="fa-solid fa-chevron-right"></i></a>
-        </div>
-        <div class="product-grid" id="premiumProductsGrid">
-            <!-- Render động từ home.js -->
-        </div>
-    </section>
-
-    <!-- 6. Features Bar -->
-    <section class="features-bar">
-        <div class="feature-item">
-            <div class="feature-icon"><i class="fa-solid fa-store"></i></div>
-            <div class="feature-text">
-                <h4>Nhận tại cửa hàng</h4>
-                <p>Miễn phí, nhanh chóng trên toàn quốc</p>
-            </div>
-        </div>
-        <div class="feature-item">
-            <div class="feature-icon"><i class="fa-solid fa-truck-fast"></i></div>
-            <div class="feature-text">
-                <h4>Giao hàng miễn phí</h4>
-                <p>Cho đơn hàng từ 500.000₫ trở lên</p>
-            </div>
-        </div>
-        <div class="feature-item">
-            <div class="feature-icon"><i class="fa-solid fa-shield-halved"></i></div>
-            <div class="feature-text">
-                <h4>Bảo hành chính hãng</h4>
-                <p>1 đổi 1 trong 30 ngày nếu lỗi</p>
-            </div>
-        </div>
-        <div class="feature-item">
-            <div class="feature-icon"><i class="fa-solid fa-headset"></i></div>
-            <div class="feature-text">
-                <h4>Hỗ trợ 24/7</h4>
-                <p>Tư vấn kỹ thuật tận tình, chuyên nghiệp</p>
-            </div>
+    <section class="editorial-faq" aria-labelledby="faqTitle">
+        <div class="editorial-section-heading"><div><p class="editorial-eyebrow">Giải đáp nhanh</p><h2 id="faqTitle">Câu hỏi thường gặp.</h2></div></div>
+        <div class="editorial-faq-list">
+            <details><summary>TechShop hỗ trợ những phương thức thanh toán nào?</summary><p>Bạn có thể chọn thanh toán khi nhận hàng (COD) hoặc chuyển khoản VietQR trong bước checkout.</p></details>
+            <details><summary>Sau khi chuyển VietQR, đơn hàng được xử lý như thế nào?</summary><p>Đơn VietQR ở trạng thái chờ thanh toán sẽ được quản trị viên đối soát trước khi tiếp tục xử lý.</p></details>
+            <details><summary>Tôi xem trạng thái đơn hàng ở đâu?</summary><p>Sau khi đăng nhập, vào Tài khoản để xem danh sách đơn và tiến trình của từng đơn hàng.</p></details>
+            <details><summary>Tôi có thể hủy đơn hàng không?</summary><p>Bạn có thể gửi yêu cầu hủy khi đơn còn ở trạng thái cho phép; hệ thống sẽ hiển thị lựa chọn này trong chi tiết đơn.</p></details>
         </div>
     </section>
 </div>
 @endsection
 
 @push('scripts')
+<script src="/assets/js/config/home-campaigns.js"></script>
 <script src="/assets/js/pages/home.js"></script>
 @endpush

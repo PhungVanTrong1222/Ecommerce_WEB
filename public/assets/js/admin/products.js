@@ -656,11 +656,14 @@ document.addEventListener('DOMContentLoaded', function () {
         productImagesGallery.innerHTML = images.map(img => `
             <div class="col-md-3 col-sm-6 mb-3">
                 <div class="card h-100 border shadow-sm">
-                    <img src="${Utils.escapeHtml(img.image_path)}" class="card-img-top p-2" 
+                    <img src="${Utils.escapeHtml(img.url || img.image_path)}" class="card-img-top p-2"
                          style="height: 180px; object-fit: contain;" alt="Product image">
                     <div class="card-body p-2 text-center border-top">
                         ${img.is_primary ? '<span class="badge badge-success mb-1">Ảnh chính</span>' : '<span class="badge badge-light border mb-1">Ảnh phụ</span>'}
                         <div>
+                            ${img.is_primary ? '' : `<button type="button" class="btn btn-sm btn-outline-primary btn-set-primary-image mt-1" data-id="${img.id}">
+                                <i class="fas fa-star mr-1"></i> Đặt làm ảnh chính
+                            </button>`}
                             <button type="button" class="btn btn-sm btn-outline-danger btn-delete-image mt-1" data-id="${img.id}">
                                 <i class="fas fa-trash-alt mr-1"></i> Xóa ảnh
                             </button>
@@ -686,6 +689,24 @@ document.addEventListener('DOMContentLoaded', function () {
                     }
                 } catch (e) {
                     Utils.showToast(e.message || 'Lỗi khi xóa ảnh', 'error');
+                }
+            });
+        });
+
+        productImagesGallery.querySelectorAll('.btn-set-primary-image').forEach(btn => {
+            btn.addEventListener('click', async function () {
+                const imgId = this.getAttribute('data-id');
+                try {
+                    const res = await ApiClient.patch(`/api/admin/product-images/${imgId}/primary`, {});
+                    if (res?.success) {
+                        Utils.showToast('Đã đổi ảnh chính!', 'success');
+                        openProductDetailModal(editProductId.value);
+                        loadProducts(currentPage);
+                    } else {
+                        Utils.showToast(res?.error?.message || 'Không thể đổi ảnh chính', 'error');
+                    }
+                } catch (e) {
+                    Utils.showToast(e.message || 'Lỗi khi đổi ảnh chính', 'error');
                 }
             });
         });

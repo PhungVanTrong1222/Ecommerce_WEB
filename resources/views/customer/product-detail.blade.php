@@ -3,7 +3,7 @@
 @section('title', 'Chi tiết sản phẩm - TechShop')
 
 @push('styles')
-<link rel="stylesheet" href="/assets/css/storefront-pages.css?v=2.2">
+<link rel="stylesheet" href="/assets/css/storefront-pages.css">
 @endpush
 
 @section('content')
@@ -95,6 +95,9 @@
                             <i class="fa-solid fa-bolt"></i> Mua ngay
                         </button>
                     </div>
+                    <button type="button" class="btn-add-favorite" id="btnAddFavorite">
+                        <i class="fa-regular fa-heart"></i> Lưu vào yêu thích
+                    </button>
                 </div>
 
                 <!-- Cam kết mua hàng -->

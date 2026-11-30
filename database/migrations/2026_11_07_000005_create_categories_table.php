@@ -18,8 +18,8 @@ return new class extends Migration
             $table->string('slug', 120)->unique();
             $table->string('description', 500)->nullable();
             $table->string('status', 20)->default('Active');
-            $table->dateTime('created_at', 7);
-            $table->dateTime('updated_at', 7);
+            $table->dateTime('created_at', 6);
+            $table->dateTime('updated_at', 6);
         });
 
         DB::statement("ALTER TABLE categories ADD CONSTRAINT chk_categories_status CHECK (status IN ('Active', 'Inactive'))");

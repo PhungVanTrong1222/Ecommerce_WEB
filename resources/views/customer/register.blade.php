@@ -3,7 +3,7 @@
 @section('title', 'Đăng ký tài khoản - TechShop')
 
 @push('styles')
-<link rel="stylesheet" href="/assets/css/customer-pages.css?v=2.2">
+<link rel="stylesheet" href="/assets/css/customer-pages.css">
 @endpush
 
 @section('content')

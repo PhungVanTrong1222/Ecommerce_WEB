@@ -3,7 +3,7 @@
 @section('title', 'Chi tiết đơn hàng #' . ($orderNumber ?? '') . ' - TechShop')
 
 @push('styles')
-<link rel="stylesheet" href="/assets/css/customer-pages.css?v=2.2">
+<link rel="stylesheet" href="/assets/css/customer-pages.css">
 @endpush
 
 @section('content')
@@ -70,19 +70,10 @@
 
                     <!-- Action buttons góc trên -->
                     <div class="d-flex gap-2" id="order-top-actions">
-                        <button id="btn-pay-now" type="button" class="btn btn-success fw-bold px-3 py-2 rounded-3 d-none shadow-sm">
-                            <i class="fa-solid fa-credit-card me-1"></i> Thanh toán ngay qua VNPay
-                        </button>
                         <button id="btn-cancel-order" type="button" class="btn btn-outline-danger btn-sm px-3 py-2 rounded-3 d-none" data-bs-toggle="modal" data-bs-target="#cancelOrderModal">
                             <i class="fa-solid fa-ban me-1"></i> Hủy đơn hàng
                         </button>
                     </div>
-                </div>
-
-                <!-- Cảnh báo hết hạn thanh toán nếu có -->
-                <div id="payment-expired-alert" class="alert alert-warning mt-3 mb-0 py-2 px-3 small d-none rounded-3 border-0" role="alert">
-                    <i class="fa-regular fa-clock me-1 text-warning"></i>
-                    Đơn hàng cần thanh toán trước: <strong id="txt-payment-expires-at"></strong>. Sau thời gian này, đơn hàng sẽ tự động bị hủy.
                 </div>
             </div>
         </div>
@@ -152,6 +143,10 @@
                                     <span class="text-muted small">Tạm tính:</span>
                                     <span id="txt-subtotal" class="fw-semibold text-dark">0 ₫</span>
                                 </div>
+                                <div class="d-flex justify-content-between mb-2 d-none" id="detail-discount-row">
+                                    <span class="text-success small">Giảm giá <span id="detail-voucher-code"></span>:</span>
+                                    <span id="detail-discount" class="text-success fw-semibold">0 ₫</span>
+                                </div>
                                 <div class="d-flex justify-content-between mb-2">
                                     <span class="text-muted small">Phí vận chuyển:</span>
                                     <span class="text-success fw-medium small">0 ₫</span>
@@ -169,6 +164,34 @@
 
             <!-- Cột phải: Thông tin giao hàng & người nhận -->
             <div class="col-lg-4">
+                <div class="ts-card mb-4 d-none" id="vietqr-instructions-card">
+                    <div class="ts-card-header">
+                        <h5 class="card-title mb-0 fw-bold text-dark">
+                            <i class="fa-solid fa-qrcode text-primary me-2"></i>Thanh toán VietQR
+                        </h5>
+                    </div>
+                    <div class="ts-card-body p-3 text-center">
+                        <p class="small text-muted mb-3">Quét mã để chuyển khoản. Vui lòng giữ nguyên nội dung chuyển khoản.</p>
+                        <img id="vietqr-image" class="img-fluid rounded border mb-3" style="max-width: 220px;" alt="Mã QR thanh toán VietQR">
+                        <div class="text-start small">
+                            <div class="mb-2"><span class="text-muted">Ngân hàng:</span> <strong id="vietqr-bank-code">--</strong></div>
+                            <div class="mb-2"><span class="text-muted">Số tài khoản:</span> <strong id="vietqr-account-number">--</strong></div>
+                            <div class="mb-2"><span class="text-muted">Chủ tài khoản:</span> <strong id="vietqr-account-name">--</strong></div>
+                            <div class="mb-2"><span class="text-muted">Số tiền:</span> <strong id="vietqr-amount" class="text-danger">--</strong></div>
+                            <div class="p-2 bg-light border rounded-2">
+                                <div class="text-muted mb-1">Nội dung chuyển khoản</div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <code id="vietqr-transfer-content" class="text-break flex-grow-1">--</code>
+                                    <button id="btn-copy-vietqr-content" type="button" class="btn btn-sm btn-outline-primary" title="Sao chép nội dung">
+                                        <i class="fa-regular fa-copy"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="small text-warning-emphasis mt-3 mb-0"><i class="fa-solid fa-clock me-1"></i>Đơn sẽ được xác nhận sau khi đối soát giao dịch.</p>
+                    </div>
+                </div>
+
                 <div class="ts-card mb-4">
                     <div class="ts-card-header">
                         <h5 class="card-title mb-0 fw-bold text-dark">Địa chỉ nhận hàng</h5>
