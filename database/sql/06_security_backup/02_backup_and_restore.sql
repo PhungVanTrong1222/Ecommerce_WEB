@@ -4,20 +4,21 @@
    Mục đích:
      Quy trình Full Backup, Restore sang TechShopDB_RestoreTest và đối chiếu
      số lượng bản ghi các bảng lõi để xác minh tính toàn vẹn bản sao lưu.
-   Lưu ý: Tạo sẵn thư mục C:\SQLBackups\ (hoặc đổi đường dẫn phù hợp quyền SQL Server).
+   Lưu ý: Đường dẫn mặc định dùng cho SQL Server trên Docker (/var/opt/mssql/data/).
+          Nếu chạy trên SQL Server cài trực tiếp Windows, đổi thành C:\SQLBackups\.
    ============================================================================ */
 
 -- 1. Sao lưu toàn bộ cơ sở dữ liệu TechShopDB
 BACKUP DATABASE TechShopDB
-TO DISK = N'C:\SQLBackups\TechShopDB_Full.bak'
+TO DISK = N'/var/opt/mssql/data/TechShopDB_Full.bak'
 WITH INIT, FORMAT, STATS = 10;
 GO
 
 -- 2. Phục hồi kiểm chứng sang cơ sở dữ liệu mới TechShopDB_RestoreTest
 RESTORE DATABASE TechShopDB_RestoreTest
-FROM DISK = N'C:\SQLBackups\TechShopDB_Full.bak'
-WITH MOVE N'TechShopDB'     TO N'C:\SQLBackups\TechShopDB_RestoreTest.mdf',
-     MOVE N'TechShopDB_log' TO N'C:\SQLBackups\TechShopDB_RestoreTest_log.ldf',
+FROM DISK = N'/var/opt/mssql/data/TechShopDB_Full.bak'
+WITH MOVE N'TechShopDB'     TO N'/var/opt/mssql/data/TechShopDB_RestoreTest.mdf',
+     MOVE N'TechShopDB_log' TO N'/var/opt/mssql/data/TechShopDB_RestoreTest_log.ldf',
      REPLACE, RECOVERY, STATS = 10;
 GO
 
