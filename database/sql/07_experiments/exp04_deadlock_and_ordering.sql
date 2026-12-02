@@ -1,20 +1,16 @@
 /* ============================================================================
-   TechShop Database - Thực nghiệm 4: Phân tích & Tái hiện 4 kịch bản Deadlock
-   (Error 1205) và Chứng minh khắc phục bằng Lock Ordering + UPDLOCK
-   File: 07_experiments/exp04_deadlock_and_ordering.sql
-   Hướng dẫn: Mở 2 tab Session A và Session B trên DataGrip / SSMS.
+   THỰC NGHIỆM 4: TÁI HIỆN 4 KỊCH BẢN DEADLOCK (LỖI 1205) & CÁCH PHÒNG TRÁNH
+   Mở 2 cửa sổ truy vấn (Cửa sổ 1 và Cửa sổ 2) và chạy song song từng kịch bản.
    ============================================================================ */
 
 USE TechShopDB;
 GO
 
-UPDATE dbo.inventory SET quantity = 10, updated_at = SYSUTCDATETIME() WHERE variant_id IN (1, 2);
+UPDATE dbo.inventory SET quantity = 10 WHERE variant_id IN (1, 2);
 GO
 
-/* ============================================================================
-   KỊCH BẢN DL-01: KHÓA CHÉO NHIỀU DÒNG TRÊN INVENTORY (CreateOrder vs CreateOrder)
-   ============================================================================ */
--- [SESSION A] — Chạy trước:
+/* -------- KỊCH BẢN DL-01: 2 PHIÊN ĐẶT HÀNG KHÓA NGƯỢC CHIỀU (1->2 vs 2->1) -------- */
+-- [CỬA SỔ 1] Khóa sản phẩm 1 trước, đợi 5 giây rồi khóa sản phẩm 2:
 /*
 BEGIN TRANSACTION;
     UPDATE dbo.inventory SET quantity = quantity - 1 WHERE variant_id = 1;
@@ -22,8 +18,7 @@ BEGIN TRANSACTION;
     UPDATE dbo.inventory SET quantity = quantity - 1 WHERE variant_id = 2;
 COMMIT TRANSACTION;
 */
-
--- [SESSION B] — Chạy NGAY trong vòng 5 giây sau Session A:
+-- [CỬA SỔ 2] Chạy ngay sau Cửa sổ 1: khóa sản phẩm 2 trước rồi khóa sản phẩm 1 -> Báo lỗi 1205!
 /*
 BEGIN TRANSACTION;
     UPDATE dbo.inventory SET quantity = quantity - 1 WHERE variant_id = 2;
@@ -33,10 +28,8 @@ COMMIT TRANSACTION;
 */
 
 
-/* ============================================================================
-   KỊCH BẢN DL-02: KHÓA CHÉO TRÊN INVENTORY GIỮA ĐẶT HÀNG VÀ HỦY ĐƠN
-   ============================================================================ */
--- [SESSION A - Đặt hàng trừ kho V1 -> V2]:
+/* -------- KỊCH BẢN DL-02: ĐẶT HÀNG (TRỪ 1->2) VS HỦY ĐƠN (HOÀN 2->1) -------- */
+-- [CỬA SỔ 1] Đặt hàng trừ kho 1 -> 2:
 /*
 BEGIN TRANSACTION;
     UPDATE dbo.inventory SET quantity = quantity - 1 WHERE variant_id = 1;
@@ -44,8 +37,7 @@ BEGIN TRANSACTION;
     UPDATE dbo.inventory SET quantity = quantity - 1 WHERE variant_id = 2;
 COMMIT TRANSACTION;
 */
-
--- [SESSION B - Hủy đơn hoàn kho ngược V2 -> V1 nếu không sắp xếp variant_id ASC]:
+-- [CỬA SỔ 2] Hủy đơn hoàn kho ngược chiều 2 -> 1 -> Báo lỗi 1205!
 /*
 BEGIN TRANSACTION;
     UPDATE dbo.inventory SET quantity = quantity + 1 WHERE variant_id = 2;
@@ -55,77 +47,51 @@ COMMIT TRANSACTION;
 */
 
 
-/* ============================================================================
-   KỊCH BẢN DL-03: KHÓA CHÉO KHÁC BẢNG ORDERS <-> PAYMENTS
-   ============================================================================ */
--- [SESSION A - Mô phỏng ConfirmPayment khóa payments TRƯỚC rồi mới khóa orders]:
+/* -------- KỊCH BẢN DL-03: KHÓA NGƯỢC BẢNG PAYMENTS <-> ORDERS -------- */
+-- [CỬA SỔ 1] Khóa payments trước rồi mới khóa orders:
 /*
 BEGIN TRANSACTION;
-    SELECT id FROM dbo.payments WITH (UPDLOCK, ROWLOCK)
-    WHERE order_id = (SELECT id FROM dbo.orders WHERE order_number = N'ORD-00000003');
+    SELECT id FROM dbo.payments WITH (UPDLOCK, ROWLOCK) WHERE order_id = 3;
     WAITFOR DELAY '00:00:05';
-    SELECT id FROM dbo.orders WITH (UPDLOCK, ROWLOCK)
-    WHERE order_number = N'ORD-00000003';
+    SELECT id FROM dbo.orders   WITH (UPDLOCK, ROWLOCK) WHERE id = 3;
 COMMIT TRANSACTION;
 */
-
--- [SESSION B - Mô phỏng CancelOrder khóa orders TRƯỚC rồi mới khóa payments]:
+-- [CỬA SỔ 2] Khóa orders trước rồi mới khóa payments -> Báo lỗi 1205!
 /*
 BEGIN TRANSACTION;
-    SELECT id FROM dbo.orders WITH (UPDLOCK, ROWLOCK)
-    WHERE order_number = N'ORD-00000003';
+    SELECT id FROM dbo.orders   WITH (UPDLOCK, ROWLOCK) WHERE id = 3;
     WAITFOR DELAY '00:00:05';
-    SELECT id FROM dbo.payments WITH (UPDLOCK, ROWLOCK)
-    WHERE order_id = (SELECT id FROM dbo.orders WHERE order_number = N'ORD-00000003');
+    SELECT id FROM dbo.payments WITH (UPDLOCK, ROWLOCK) WHERE order_id = 3;
 COMMIT TRANSACTION;
 */
 
 
-/* ============================================================================
-   KỊCH BẢN DL-04: CONVERSION DEADLOCK (Nâng cấp khóa S -> X dưới REPEATABLE READ)
-   ============================================================================ */
--- [SESSION A]:
+/* -------- KỊCH BẢN DL-04: CONVERSION DEADLOCK (NÂNG KHÓA S -> X) -------- */
+-- [CỬA SỔ 1] và [CỬA SỔ 2] CÙNG chạy đoạn giống nhau này -> cả 2 cùng giữ S rồi đòi X -> Báo lỗi 1205!
 /*
 SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
 BEGIN TRANSACTION;
-    SELECT quantity FROM dbo.inventory WHERE variant_id = 1; -- Giữ S lock đến hết TX
+    SELECT quantity FROM dbo.inventory WHERE variant_id = 1; -- Cả 2 cùng giữ khóa đọc (S)
     WAITFOR DELAY '00:00:05';
-    UPDATE dbo.inventory SET quantity = quantity - 1 WHERE variant_id = 1; -- Đòi nâng S -> X
-COMMIT TRANSACTION;
-*/
-
--- [SESSION B] — Chạy NGAY trong lúc Session A đang WAITFOR DELAY:
-/*
-SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
-BEGIN TRANSACTION;
-    SELECT quantity FROM dbo.inventory WHERE variant_id = 1; -- Cùng giữ S lock
-    WAITFOR DELAY '00:00:05';
-    UPDATE dbo.inventory SET quantity = quantity - 1 WHERE variant_id = 1; -- Đòi nâng S -> X -> Msg 1205!
+    UPDATE dbo.inventory SET quantity = quantity - 1 WHERE variant_id = 1; -- Cùng đòi nâng lên khóa ghi (X)
 COMMIT TRANSACTION;
 */
 
 
-/* ============================================================================
-   PHẦN B: KIỂM CHỨNG KHẮC PHỤC BẰNG LOCK ORDERING (ORDER BY variant_id ASC)
-   ============================================================================ */
+/* -------- PHẦN B: CHỨNG MINH HẾT DEADLOCK NHỜ SẮP XẾP THỨ TỰ KHÓA -------- */
 DELETE FROM dbo.cart_items WHERE cart_id IN (1, 2);
-INSERT INTO dbo.cart_items (cart_id, variant_id, quantity) VALUES (1, 1, 1), (1, 2, 1);
-INSERT INTO dbo.cart_items (cart_id, variant_id, quantity) VALUES (2, 2, 1), (2, 1, 1);
+INSERT INTO dbo.cart_items (cart_id, variant_id, quantity) VALUES (1, 1, 1), (1, 2, 1); -- Khách 2: (1, 2)
+INSERT INTO dbo.cart_items (cart_id, variant_id, quantity) VALUES (2, 2, 1), (2, 1, 1); -- Khách 3: (2, 1)
 GO
 
--- [SESSION A]
+-- [CỬA SỔ 1] và [CỬA SỔ 2] chạy đồng thời -> Thủ tục tự sắp xếp tăng dần -> Cả 2 đều thành công, không Deadlock!
 /*
-EXEC dbo.usp_CreateOrder
-    @user_id = 2, @payment_method = N'COD',
-    @shipping_name = N'Khách A', @shipping_phone = N'0902000002',
-    @shipping_address = N'TP.HCM', @shipping_fee = 0;
-*/
+-- Cửa sổ 1:
+EXEC dbo.usp_CreateOrder @user_id = 2, @payment_method = N'COD',
+    @shipping_name = N'Khách A', @shipping_phone = N'0902000002', @shipping_address = N'TP.HCM';
 
--- [SESSION B] — Chạy song song với Session A:
-/*
-EXEC dbo.usp_CreateOrder
-    @user_id = 3, @payment_method = N'COD',
-    @shipping_name = N'Khách B', @shipping_phone = N'0903000003',
-    @shipping_address = N'TP.HCM', @shipping_fee = 0;
+-- Cửa sổ 2:
+EXEC dbo.usp_CreateOrder @user_id = 3, @payment_method = N'COD',
+    @shipping_name = N'Khách B', @shipping_phone = N'0903000003', @shipping_address = N'TP.HCM';
 */
 GO

@@ -1,14 +1,10 @@
 /* ============================================================================
-   TechShop Database - Microsoft SQL Server (T-SQL)
-   File: 04_procedures/usp_CreateOrder.sql
-   Mục đích:
-     Đặt hàng từ giỏ hàng Active của khách (dbo.carts + dbo.cart_items) trong
-     1 Transaction nguyên tử:
-       1. Đọc dbo.cart_items và sắp xếp theo variant_id ASC (Lock Ordering chống Deadlock).
-       2. Kiểm tra categories, products, product_variants đều Active.
-       3. Trừ dbo.inventory bằng Atomic Conditional Update (chống Lost Update / Overselling).
-       4. Tạo dbo.orders (Trigger tự ghi dbo.order_status_histories), dbo.order_items (Snapshot),
-          dbo.payments (Pending) và xóa dbo.cart_items trong cùng Transaction.
+   Thủ tục đặt hàng từ giỏ hàng (dbo.usp_CreateOrder)
+   - Đọc giỏ hàng đang hoạt động của khách theo thứ tự variant_id tăng dần
+     (Lock Ordering -> tránh Deadlock khi 2 khách cùng đặt nhiều món).
+   - Trừ tồn kho trực tiếp kèm điều kiện quantity >= @qty
+     (Atomic Update -> tránh bán vượt tồn kho / Lost Update).
+   - Toàn bộ các bước nằm trong 1 Transaction: lỗi ở bất kỳ bước nào đều ROLLBACK.
    ============================================================================ */
 
 USE TechShopDB;
@@ -27,187 +23,158 @@ CREATE OR ALTER PROCEDURE dbo.usp_CreateOrder
 AS
 BEGIN
     SET NOCOUNT ON;
-    SET XACT_ABORT ON;
 
-    -- Kiểm tra tham số đầu vào TRƯỚC khi mở Transaction để thu hẹp thời gian giữ Lock
+    -- Bước 1: Kiểm tra dữ liệu đầu vào trước khi mở Transaction (giảm thời gian giữ khóa)
     IF @payment_method NOT IN (N'COD', N'VietQR')
         THROW 50001, N'Phương thức thanh toán chỉ hỗ trợ COD hoặc VietQR.', 1;
 
     IF @shipping_fee < 0 OR @discount_amount < 0
-        THROW 50002, N'Phí vận chuyển và số tiền giảm giá không được âm.', 1;
+        THROW 50002, N'Phí vận chuyển và giảm giá không được âm.', 1;
 
-    IF NULLIF(LTRIM(RTRIM(@shipping_name)), N'') IS NULL
-       OR NULLIF(LTRIM(RTRIM(@shipping_phone)), N'') IS NULL
-       OR NULLIF(LTRIM(RTRIM(@shipping_address)), N'') IS NULL
-        THROW 50003, N'Thông tin người nhận hàng (tên, SĐT, địa chỉ) không được để trống.', 1;
+    IF LTRIM(RTRIM(ISNULL(@shipping_name, N''))) = N''
+       OR LTRIM(RTRIM(ISNULL(@shipping_phone, N''))) = N''
+       OR LTRIM(RTRIM(ISNULL(@shipping_address, N''))) = N''
+        THROW 50003, N'Thông tin người nhận hàng không được để trống.', 1;
 
-    DECLARE @now        DATETIME2(6)  = SYSUTCDATETIME();
-    DECLARE @cart_id    BIGINT;
-    DECLARE @subtotal   DECIMAL(18,2) = 0;
-    DECLARE @total      DECIMAL(18,2);
-    DECLARE @order_id   BIGINT;
-    DECLARE @order_num  NVARCHAR(20);
-    DECLARE @payment_id BIGINT;
+    DECLARE @now           DATETIME2(6)  = SYSUTCDATETIME();
+    DECLARE @cart_id       BIGINT;
+    DECLARE @subtotal      DECIMAL(18,2) = 0;
+    DECLARE @total         DECIMAL(18,2);
+    DECLARE @order_id      BIGINT;
+    DECLARE @order_num     NVARCHAR(20);
+    DECLARE @payment_id    BIGINT;
     DECLARE @shipping_json NVARCHAR(MAX);
-
-    -- Bảng biến lưu danh sách biến thể trong giỏ đã sắp xếp theo variant_id ASC
-    DECLARE @sorted_cart TABLE (
-        seq_no       INT           IDENTITY(1,1) PRIMARY KEY,
-        variant_id   BIGINT        NOT NULL,
-        quantity     INT           NOT NULL,
-        product_name NVARCHAR(255) NULL,
-        variant_name NVARCHAR(255) NULL,
-        sku          NVARCHAR(100) NULL,
-        unit_price   DECIMAL(18,2) NULL,
-        line_sub     DECIMAL(18,2) NULL
-    );
+    DECLARE @vid           BIGINT;
+    DECLARE @qty           INT;
 
     BEGIN TRY
         BEGIN TRANSACTION;
 
-        -- 1. Kiểm tra tài khoản người dùng đang hoạt động
+        -- Bước 2: Kiểm tra tài khoản đang hoạt động
         IF NOT EXISTS (SELECT 1 FROM dbo.users WHERE id = @user_id AND status = N'Active')
-            THROW 50004, N'Tài khoản người dùng không tồn tại hoặc đang bị tạm khóa.', 1;
+            THROW 50004, N'Tài khoản không tồn tại hoặc đang bị tạm khóa.', 1;
 
-        -- 2. Tìm giỏ hàng Active của khách và đọc danh sách biến thể sắp xếp variant_id ASC
-        SELECT TOP (1) @cart_id = id
+        -- Bước 3: Tìm giỏ hàng đang hoạt động của khách hàng
+        SELECT TOP 1 @cart_id = id
         FROM dbo.carts
         WHERE user_id = @user_id AND status = N'Active'
         ORDER BY id DESC;
 
-        IF @cart_id IS NULL
-            THROW 50005, N'Giỏ hàng đang trống, không thể tạo đơn hàng.', 1;
+        IF @cart_id IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.cart_items WHERE cart_id = @cart_id)
+            THROW 50005, N'Giỏ hàng đang trống.', 1;
 
-        INSERT INTO @sorted_cart (variant_id, quantity)
-        SELECT ci.variant_id, ci.quantity
-        FROM dbo.cart_items AS ci
-        WHERE ci.cart_id = @cart_id
-        ORDER BY ci.variant_id ASC;
+        -- Bước 4: Kiểm tra mọi sản phẩm trong giỏ vẫn đang kinh doanh (Active)
+        IF EXISTS (
+            SELECT 1
+            FROM dbo.cart_items AS ci
+            INNER JOIN dbo.product_variants AS pv ON pv.id = ci.variant_id
+            INNER JOIN dbo.products         AS p  ON p.id  = pv.product_id
+            INNER JOIN dbo.categories       AS c  ON c.id  = p.category_id
+            WHERE ci.cart_id = @cart_id
+              AND (pv.status <> N'Active' OR p.status <> N'Active' OR c.status <> N'Active')
+        )
+            THROW 50006, N'Có sản phẩm trong giỏ hàng đã ngừng kinh doanh.', 1;
 
-        IF NOT EXISTS (SELECT 1 FROM @sorted_cart)
-            THROW 50005, N'Giỏ hàng đang trống, không thể tạo đơn hàng.', 1;
+        -- Bước 5: Trừ tồn kho từng mặt hàng theo thứ tự variant_id tăng dần (chống Deadlock)
+        DECLARE cur_cart CURSOR LOCAL FAST_FORWARD FOR
+            SELECT variant_id, quantity
+            FROM dbo.cart_items
+            WHERE cart_id = @cart_id
+            ORDER BY variant_id ASC;
 
-        -- 3. Duyệt từng biến thể theo thứ tự variant_id ASC: kiểm tra Active & trừ kho nguyên tử
-        DECLARE @idx         INT = 1;
-        DECLARE @max_idx     INT = (SELECT COUNT(*) FROM @sorted_cart);
-        DECLARE @cur_var_id  BIGINT;
-        DECLARE @cur_qty     INT;
-        DECLARE @p_name      NVARCHAR(255);
-        DECLARE @v_name      NVARCHAR(255);
-        DECLARE @sku         NVARCHAR(100);
-        DECLARE @unit_price  DECIMAL(18,2);
+        OPEN cur_cart;
+        FETCH NEXT FROM cur_cart INTO @vid, @qty;
 
-        WHILE @idx <= @max_idx
+        WHILE @@FETCH_STATUS = 0
         BEGIN
-            SELECT @cur_var_id = variant_id, @cur_qty = quantity
-            FROM @sorted_cart
-            WHERE seq_no = @idx;
-
-            SET @p_name = NULL;
-
-            SELECT
-                @p_name     = p.name,
-                @v_name     = pv.variant_name,
-                @sku        = pv.sku,
-                @unit_price = COALESCE(pv.sale_price, pv.price)
-            FROM dbo.product_variants AS pv
-            INNER JOIN dbo.products   AS p ON p.id = pv.product_id
-            INNER JOIN dbo.categories AS c ON c.id = p.category_id
-            WHERE pv.id      = @cur_var_id
-              AND pv.status  = N'Active'
-              AND p.status   = N'Active'
-              AND c.status   = N'Active';
-
-            IF @p_name IS NULL
-                THROW 50006, N'Một hoặc nhiều sản phẩm trong giỏ đã ngừng kinh doanh.', 1;
-
-            -- Trừ tồn kho nguyên tử (Atomic Conditional Update: chống Lost Update / Overselling)
+            -- Trừ tồn kho nguyên tử: chỉ trừ nếu còn đủ hàng (chống Lost Update / Overselling)
             UPDATE dbo.inventory
-            SET quantity   = quantity - @cur_qty,
-                updated_at = @now
-            WHERE variant_id = @cur_var_id
-              AND quantity  >= @cur_qty;
+            SET quantity = quantity - @qty, updated_at = @now
+            WHERE variant_id = @vid AND quantity >= @qty;
 
             IF @@ROWCOUNT = 0
-                THROW 50007, N'Sản phẩm không đủ số lượng tồn kho để đáp ứng đơn hàng.', 1;
+            BEGIN
+                CLOSE cur_cart;
+                DEALLOCATE cur_cart;
+                THROW 50007, N'Sản phẩm không đủ số lượng tồn kho.', 1;
+            END
 
-            UPDATE @sorted_cart
-            SET product_name = @p_name,
-                variant_name = @v_name,
-                sku          = @sku,
-                unit_price   = @unit_price,
-                line_sub     = @unit_price * @cur_qty
-            WHERE seq_no = @idx;
-
-            SET @idx += 1;
+            FETCH NEXT FROM cur_cart INTO @vid, @qty;
         END
 
-        -- 4. Tính tiền và ghi dbo.orders (Trigger tự động ghi dbo.order_status_histories)
-        SELECT @subtotal = SUM(line_sub) FROM @sorted_cart;
+        CLOSE cur_cart;
+        DEALLOCATE cur_cart;
+
+        -- Bước 6: Tính tổng tiền và tạo đơn hàng (Trigger tự động ghi lịch sử trạng thái)
+        SELECT @subtotal = SUM(COALESCE(pv.sale_price, pv.price) * ci.quantity)
+        FROM dbo.cart_items AS ci
+        INNER JOIN dbo.product_variants AS pv ON pv.id = ci.variant_id
+        WHERE ci.cart_id = @cart_id;
+
         IF @discount_amount > @subtotal
             SET @discount_amount = @subtotal;
         SET @total = @subtotal - @discount_amount + @shipping_fee;
 
-        SET @shipping_json = N'{"fullname":"' + STRING_ESCAPE(LTRIM(RTRIM(@shipping_name)), 'json')
-                           + N'","phone":"'   + STRING_ESCAPE(LTRIM(RTRIM(@shipping_phone)), 'json')
-                           + N'","address":"' + STRING_ESCAPE(LTRIM(RTRIM(@shipping_address)), 'json') + N'"}';
+        SET @shipping_json = N'{"fullname":"' + REPLACE(LTRIM(RTRIM(@shipping_name)), N'"', N'\"')
+                           + N'","phone":"'   + REPLACE(LTRIM(RTRIM(@shipping_phone)), N'"', N'\"')
+                           + N'","address":"' + REPLACE(LTRIM(RTRIM(@shipping_address)), N'"', N'\"') + N'"}';
 
         INSERT INTO dbo.orders (
             order_number, user_id, status, subtotal, voucher_code, discount_amount,
             shipping_fee, total_amount, shipping_address_snapshot,
-            payment_method, payment_expires_at, note, created_at, updated_at
+            payment_method, note, created_at, updated_at
         )
         VALUES (
             N'TMP-' + LEFT(CONVERT(NVARCHAR(36), NEWID()), 15),
             @user_id, N'Pending', @subtotal, @voucher_code, @discount_amount,
             @shipping_fee, @total, @shipping_json,
-            @payment_method, NULL, @note, @now, @now
+            @payment_method, @note, @now, @now
         );
 
         SET @order_id  = SCOPE_IDENTITY();
         SET @order_num = N'ORD-' + RIGHT(N'00000000' + CAST(@order_id AS NVARCHAR(20)), 8);
 
-        UPDATE dbo.orders
-        SET order_number = @order_num, updated_at = @now
-        WHERE id = @order_id;
+        UPDATE dbo.orders SET order_number = @order_num WHERE id = @order_id;
 
-        -- 5. Ghi chi tiết đơn hàng Snapshot vào dbo.order_items
+        -- Bước 7: Lưu chi tiết đơn hàng cố định theo giá/tên lúc mua (Snapshot)
         INSERT INTO dbo.order_items (
             order_id, variant_id, product_name, variant_name, sku,
             unit_price, quantity, subtotal, created_at
         )
         SELECT
-            @order_id, variant_id, product_name, variant_name, sku,
-            unit_price, quantity, line_sub, @now
-        FROM @sorted_cart
-        ORDER BY seq_no ASC;
+            @order_id, ci.variant_id, p.name, pv.variant_name, pv.sku,
+            COALESCE(pv.sale_price, pv.price),
+            ci.quantity,
+            COALESCE(pv.sale_price, pv.price) * ci.quantity,
+            @now
+        FROM dbo.cart_items AS ci
+        INNER JOIN dbo.product_variants AS pv ON pv.id = ci.variant_id
+        INNER JOIN dbo.products         AS p  ON p.id  = pv.product_id
+        WHERE ci.cart_id = @cart_id
+        ORDER BY ci.variant_id ASC;
 
-        -- 6. Tạo bản ghi thanh toán gắn 1-1 vào dbo.payments
-        INSERT INTO dbo.payments (
-            order_id, method, status, amount, paid_at, created_at, updated_at
-        )
-        VALUES (
-            @order_id, @payment_method, N'Pending', @total, NULL, @now, @now
-        );
+        -- Bước 8: Tạo bản ghi thanh toán gắn 1-1 với đơn hàng và xóa giỏ hàng
+        INSERT INTO dbo.payments (order_id, method, status, amount, created_at, updated_at)
+        VALUES (@order_id, @payment_method, N'Pending', @total, @now, @now);
         SET @payment_id = SCOPE_IDENTITY();
 
-        -- 7. Xóa giỏ hàng trong cùng Transaction (nếu lỗi trước đó, giỏ hàng vẫn nguyên vẹn)
         DELETE FROM dbo.cart_items WHERE cart_id = @cart_id;
 
         COMMIT TRANSACTION;
 
+        -- Trả kết quả đơn hàng vừa tạo cho tầng ứng dụng
         SELECT
-            @order_id       AS OrderId,
-            @order_num      AS OrderNumber,
-            N'Pending'      AS OrderStatus,
-            @subtotal       AS Subtotal,
+            @order_id        AS OrderId,
+            @order_num       AS OrderNumber,
+            N'Pending'       AS OrderStatus,
+            @subtotal        AS Subtotal,
             @discount_amount AS DiscountAmount,
-            @shipping_fee   AS ShippingFee,
-            @total          AS TotalAmount,
-            @payment_id     AS PaymentId,
-            @payment_method AS PaymentMethod,
-            N'Pending'      AS PaymentStatus,
-            @shipping_json  AS ShippingAddressSnapshot;
+            @shipping_fee    AS ShippingFee,
+            @total           AS TotalAmount,
+            @payment_id      AS PaymentId,
+            @payment_method  AS PaymentMethod,
+            N'Pending'       AS PaymentStatus,
+            @shipping_json   AS ShippingAddressSnapshot;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0

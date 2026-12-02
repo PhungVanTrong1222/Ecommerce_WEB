@@ -1,43 +1,32 @@
 /* ============================================================================
-   TechShop Database - Thực nghiệm 1: Kiểm chứng Atomicity và Rollback
-   File: 07_experiments/exp01_atomicity_rollback.sql
-   Mục tiêu:
-     Nạp 2 mặt hàng vào dbo.cart_items cho User 2 (cart_id = 1):
-       - variant_id = 1 (quantity = 1, đủ tồn kho)
-       - variant_id = 2 (quantity = 99, vượt tồn kho)
-     Khi gọi dbo.usp_CreateOrder, món 2 thất bại (50007) -> ROLLBACK toàn bộ:
-     tồn kho variant_id = 1 nguyên vẹn, không sinh đơn dở dang, giỏ hàng còn nguyên.
+   THỰC NGHIỆM 1: KIỂM CHỨNG TÍNH NGUYÊN TỬ (ATOMICITY & ROLLBACK)
+   Ý tưởng: Cho 2 món vào giỏ hàng của khách số 2:
+     - Món 1 (variant_id = 1): đặt 1 chiếc (còn đủ hàng).
+     - Món 2 (variant_id = 2): đặt 99 chiếc (thiếu hàng).
+   Khi đặt hàng -> Món 2 báo lỗi -> toàn bộ giao dịch ROLLBACK:
+     tồn kho món 1 không bị trừ, không sinh đơn hàng, giỏ hàng còn nguyên.
    ============================================================================ */
 
 USE TechShopDB;
 GO
 
--- 1. Ghi nhận trạng thái TRƯỚC thực nghiệm
+-- 1. Xem tồn kho và số đơn TRƯỚC khi đặt hàng
 SELECT variant_id, quantity FROM dbo.inventory WHERE variant_id IN (1, 2);
-SELECT COUNT(*) AS OrdersBefore FROM dbo.orders;
+SELECT COUNT(*) AS SoDonTruoc FROM dbo.orders;
 
--- 2. Nạp giỏ hàng 2 món (món 1 đủ kho, món 2 vượt tồn kho)
+-- 2. Thêm 2 món vào giỏ hàng số 1 (của khách số 2)
 DELETE FROM dbo.cart_items WHERE cart_id = 1;
 INSERT INTO dbo.cart_items (cart_id, variant_id, quantity)
 VALUES (1, 1, 1), (1, 2, 99);
-SELECT * FROM dbo.cart_items WHERE cart_id = 1;
 
--- 3. Gọi dbo.usp_CreateOrder -> Kỳ vọng THROW 50007 và ROLLBACK toàn bộ
-BEGIN TRY
-    EXEC dbo.usp_CreateOrder
-        @user_id          = 2,
-        @payment_method   = N'COD',
-        @shipping_name    = N'Trần Minh Anh',
-        @shipping_phone   = N'0902000002',
-        @shipping_address = N'123 Lê Lợi, Quận 1, TP.HCM',
-        @shipping_fee     = 0;
-END TRY
-BEGIN CATCH
-    PRINT N'Bắt được lỗi Rollback - Error ' + CAST(ERROR_NUMBER() AS NVARCHAR(10)) + N': ' + ERROR_MESSAGE();
-END CATCH;
+-- 3. Gọi thủ tục đặt hàng (kỳ vọng báo lỗi 50007 và tự động ROLLBACK)
+EXEC dbo.usp_CreateOrder
+    @user_id = 2, @payment_method = N'COD',
+    @shipping_name = N'Trần Minh Anh', @shipping_phone = N'0902000002',
+    @shipping_address = N'123 Lê Lợi, Quận 1, TP.HCM';
 
--- 4. Kiểm tra lại trạng thái SAU thực nghiệm (khớp 100% với trạng thái trước đó)
+-- 4. Kiểm tra lại SAU khi lỗi -> mọi dữ liệu đều giữ nguyên như lúc đầu
 SELECT variant_id, quantity FROM dbo.inventory WHERE variant_id IN (1, 2);
-SELECT COUNT(*) AS OrdersAfter FROM dbo.orders;
+SELECT COUNT(*) AS SoDonSau FROM dbo.orders;
 SELECT * FROM dbo.cart_items WHERE cart_id = 1;
 GO

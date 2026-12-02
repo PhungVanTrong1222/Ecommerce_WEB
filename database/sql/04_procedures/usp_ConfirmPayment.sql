@@ -1,10 +1,7 @@
 /* ============================================================================
-   TechShop Database - Microsoft SQL Server (T-SQL)
-   File: 04_procedures/usp_ConfirmPayment.sql
-   Mục đích:
-     Xác nhận thanh toán (COD / VietQR), ngăn thanh toán trùng và đồng bộ
-     trạng thái dbo.orders + dbo.payments.
-   Lock Ordering: Luôn khóa dbo.orders TRƯỚC rồi mới khóa dbo.payments (UPDLOCK, ROWLOCK).
+   Thủ tục xác nhận thanh toán COD / VietQR (dbo.usp_ConfirmPayment)
+   - Luôn khóa bảng orders TRƯỚC rồi mới khóa bảng payments bằng (UPDLOCK, ROWLOCK)
+     để chống thanh toán trùng, chống xung đột với hủy đơn và chống Deadlock.
    ============================================================================ */
 
 USE TechShopDB;
@@ -17,10 +14,9 @@ CREATE OR ALTER PROCEDURE dbo.usp_ConfirmPayment
 AS
 BEGIN
     SET NOCOUNT ON;
-    SET XACT_ABORT ON;
 
-    IF NULLIF(LTRIM(RTRIM(@transaction_reference)), N'') IS NULL
-        THROW 50010, N'Mã tham chiếu giao dịch (transaction_reference) không được để trống.', 1;
+    IF LTRIM(RTRIM(ISNULL(@transaction_reference, N''))) = N''
+        THROW 50010, N'Mã tham chiếu giao dịch không được để trống.', 1;
 
     DECLARE @now            DATETIME2(6) = SYSUTCDATETIME();
     DECLARE @order_id       BIGINT;
@@ -34,7 +30,7 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
 
-        -- 1. Khóa dbo.orders TRƯỚC (UPDLOCK, ROWLOCK)
+        -- Bước 1: Khóa dòng đơn hàng TRƯỚC (UPDLOCK, ROWLOCK)
         SELECT @order_id = id, @order_status = status
         FROM dbo.orders WITH (UPDLOCK, ROWLOCK)
         WHERE order_number = @order_number;
@@ -42,7 +38,7 @@ BEGIN
         IF @order_id IS NULL
             THROW 50011, N'Không tìm thấy đơn hàng.', 1;
 
-        -- 2. Khóa dbo.payments SAU (UPDLOCK, ROWLOCK)
+        -- Bước 2: Khóa dòng thanh toán SAU (UPDLOCK, ROWLOCK)
         SELECT
             @payment_id     = id,
             @payment_method = method,
@@ -52,33 +48,28 @@ BEGIN
         WHERE order_id = @order_id;
 
         IF @payment_id IS NULL
-            THROW 50012, N'Không tìm thấy bản ghi thanh toán của đơn hàng.', 1;
+            THROW 50012, N'Không tìm thấy thông tin thanh toán.', 1;
 
-        -- 3. Chặn thanh toán trùng lặp và kiểm tra mã giao dịch duy nhất
+        -- Bước 3: Kiểm tra chống thanh toán trùng lặp và trùng mã giao dịch
         IF @payment_status = N'Paid'
-            THROW 50013, N'Đơn hàng này đã được xác nhận thanh toán trước đó.', 1;
+            THROW 50013, N'Đơn hàng đã được xác nhận thanh toán trước đó.', 1;
 
         IF @payment_status <> N'Pending'
-            THROW 50014, N'Trạng thái thanh toán hiện tại không cho phép xác nhận.', 1;
+            THROW 50014, N'Trạng thái thanh toán không hợp lệ để xác nhận.', 1;
 
-        IF EXISTS (
-            SELECT 1 FROM dbo.payment_attempts
-            WHERE transaction_reference = @transaction_reference
-        )
-            THROW 50015, N'Mã tham chiếu giao dịch này đã được sử dụng cho một đơn hàng khác.', 1;
+        IF EXISTS (SELECT 1 FROM dbo.payment_attempts WHERE transaction_reference = @transaction_reference)
+            THROW 50015, N'Mã tham chiếu giao dịch đã tồn tại.', 1;
 
-        -- 4. Kiểm tra điều kiện trạng thái đơn hàng theo phương thức thanh toán (BR-10)
+        -- Bước 4: Kiểm tra trạng thái đơn hàng theo quy tắc VietQR / COD
         IF @payment_method = N'VietQR' AND @order_status <> N'Pending'
-            THROW 50016, N'Đơn VietQR chỉ được xác nhận thanh toán khi đang ở trạng thái Pending.', 1;
+            THROW 50016, N'Đơn VietQR chỉ được xác nhận khi đang chờ xử lý (Pending).', 1;
 
         IF @payment_method = N'COD' AND @order_status NOT IN (N'Shipped', N'Delivered')
-            THROW 50017, N'Đơn COD chỉ được xác nhận thanh toán khi đang ở trạng thái Shipped hoặc Delivered.', 1;
+            THROW 50017, N'Đơn COD chỉ được xác nhận khi đang giao hoặc đã giao.', 1;
 
-        -- 5. Cập nhật dbo.payments -> Paid và lưu chứng từ đối soát vào dbo.payment_attempts
+        -- Bước 5: Cập nhật thanh toán thành công và ghi chứng từ đối soát
         UPDATE dbo.payments
-        SET status     = N'Paid',
-            paid_at    = @now,
-            updated_at = @now
+        SET status = N'Paid', paid_at = @now, updated_at = @now
         WHERE id = @payment_id;
 
         SELECT @next_attempt = ISNULL(MAX(attempt_number), 0) + 1
@@ -86,21 +77,19 @@ BEGIN
         WHERE payment_id = @payment_id;
 
         INSERT INTO dbo.payment_attempts (
-            payment_id, attempt_number, transaction_reference, gateway_transaction_id,
+            payment_id, attempt_number, transaction_reference,
             status, amount, gateway_response, created_at, updated_at
         )
         VALUES (
-            @payment_id, @next_attempt, LTRIM(RTRIM(@transaction_reference)), NULL,
+            @payment_id, @next_attempt, LTRIM(RTRIM(@transaction_reference)),
             N'Paid', @payment_amount, @note, @now, @now
         );
 
-        -- 6. Nếu là VietQR -> chuyển dbo.orders sang Confirmed (Trigger tự ghi lịch sử)
+        -- Bước 6: Với đơn VietQR, tự động chuyển đơn sang Confirmed (Trigger tự ghi lịch sử)
         IF @payment_method = N'VietQR'
         BEGIN
             UPDATE dbo.orders
-            SET status     = N'Confirmed',
-                note       = CASE WHEN @note IS NOT NULL THEN ISNULL(note + N' | ', N'') + @note ELSE note END,
-                updated_at = @now
+            SET status = N'Confirmed', updated_at = @now
             WHERE id = @order_id;
 
             SET @order_status = N'Confirmed';
