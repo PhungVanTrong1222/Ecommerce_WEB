@@ -8,7 +8,6 @@ Cả ứng dụng web Laravel và bộ script T-SQL trong [`database/sql/`](data
 - **12 bảng lõi trọng tâm báo cáo:** `roles`, `users`, `categories`, `products`, `product_variants`, `inventory`, `carts`, `cart_items`, `orders`, `order_items`, `payments`, `order_status_histories`.
 - **8 bảng mở rộng giao diện web:** `permissions`, `role_permissions`, `product_images`, `variant_images`, `payment_attempts`, `favorites`, `vouchers`, `voucher_redemptions`.
 - **Đối tượng T-SQL cài đặt trực tiếp lên bảng thật (`database/sql/`):**
-  - 3 Nonclustered Index: `IX_products_category_brand`, `IX_orders_user_created`, `IX_order_items_order_id`.
   - 4 Stored Procedures: `dbo.usp_CreateOrder`, `dbo.usp_ConfirmPayment`, `dbo.usp_CancelOrder`, `dbo.usp_GetRevenueReport`.
   - 2 Views: `dbo.vw_OrderDetails`, `dbo.vw_RevenueSummary`.
   - 1 Trigger: `dbo.trg_Orders_LogStatusChange` (`AFTER INSERT, UPDATE` trên `dbo.orders` → ghi `dbo.order_status_histories`).
@@ -16,7 +15,7 @@ Cả ứng dụng web Laravel và bộ script T-SQL trong [`database/sql/`](data
 
 ## 2. Tích hợp trực tiếp trong Laravel
 
-- Khi chạy `php artisan migrate --seed` trên SQL Server, migration [`2026_12_02_000022_install_sqlsrv_views_procedures_and_triggers.php`](database/migrations/2026_12_02_000022_install_sqlsrv_views_procedures_and_triggers.php) sẽ **tự động cài đặt luôn** 3 Index, 1 Trigger, 2 Views và 4 Stored Procedures từ `database/sql/` vào `TechShopDB`.
+- Khi chạy `php artisan migrate --seed` trên SQL Server, migration [`2026_12_02_000022_install_sqlsrv_views_procedures_and_triggers.php`](database/migrations/2026_12_02_000022_install_sqlsrv_views_procedures_and_triggers.php) sẽ **tự động cài đặt luôn** Trigger, 2 Views và 4 Stored Procedures từ `database/sql/` vào `TechShopDB`.
 - Với `TECHSHOP_USE_SQLSRV_SP=true`, các nghiệp vụ đặt hàng, xác nhận thanh toán, hủy đơn và báo cáo trên web gọi trực tiếp các Stored Procedures & Views đó qua [`TechShopProcedureGateway.php`](app/Shared/Database/TechShopProcedureGateway.php) kèm cơ chế thử lại Deadlock `Error 1205/1222` tại [`SqlServerRetry.php`](app/Shared/Database/SqlServerRetry.php).
 
 ## 3. Hướng dẫn chạy nhanh

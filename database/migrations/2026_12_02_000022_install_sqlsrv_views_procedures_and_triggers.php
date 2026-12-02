@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Tự động cài đặt 3 Nonclustered Index, 1 Trigger, 2 Views và 4 Stored Procedures
+ * Tự động cài đặt 1 Trigger, 2 Views và 4 Stored Procedures
  * từ thư mục database/sql/ lên chính cơ sở dữ liệu TechShopDB khi chạy trên SQL Server.
  */
 return new class extends Migration
@@ -16,7 +16,6 @@ return new class extends Migration
         }
 
         $scripts = [
-            database_path('sql/01_schema/02_indexes.sql'),
             database_path('sql/05_triggers/trg_Orders_LogStatusChange.sql'),
             database_path('sql/03_views/vw_OrderDetails.sql'),
             database_path('sql/03_views/vw_RevenueSummary.sql'),
