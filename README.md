@@ -26,11 +26,14 @@ Cả ứng dụng web Laravel và bộ script T-SQL trong [`database/sql/`](data
    ```bash
    cp .env.example .env
    docker compose up -d --build
-   docker compose exec app composer install
+   docker compose exec -T sqlserver /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "TechShop@2026Strong!" -C -Q "IF DB_ID(N'TechShopDB') IS NULL CREATE DATABASE TechShopDB; ALTER DATABASE TechShopDB SET ALLOW_SNAPSHOT_ISOLATION ON;"
+   docker compose run --rm -e COMPOSER_PROCESS_TIMEOUT=0 app composer install --no-interaction
+   docker compose up -d app
    docker compose exec app php artisan key:generate
+   docker compose exec app php artisan storage:link
    docker compose exec app php artisan migrate --seed
    ```
-3. Mở web tại `http://127.0.0.1:8000` và kết nối DataGrip/SSMS vào `127.0.0.1:1433` (database `TechShopDB`).
+3. Mở web tại `http://127.0.0.1:8000` và kết nối DataGrip/SSMS vào `127.0.0.1:1433` (user `sa`, pass `TechShop@2026Strong!`, database `TechShopDB`).
 
 ### Cách 2: Chạy trực tiếp bộ T-SQL trên SQL Server local bằng DataGrip / SSMS
 1. Bật dịch vụ Windows **SQL Server (MSSQLSERVER)**.
