@@ -52,8 +52,9 @@ class TechShopProcedureGateway
     }
 
     /**
-     * Gọi dbo.usp_CreateOrder (đọc trực tiếp CartItems theo VariantId ASC, trừ kho nguyên tử,
-     * tạo Orders/OrderItems/Payments và xóa CartItems trong 1 Transaction).
+     * Gọi dbo.usp_CreateOrder (đọc trực tiếp dbo.carts + dbo.cart_items theo variant_id ASC,
+     * trừ kho nguyên tử trên dbo.inventory, tạo orders/order_items/payments và xóa cart_items
+     * trong 1 Transaction).
      */
     public function createOrder(
         int $userId,
@@ -62,7 +63,9 @@ class TechShopProcedureGateway
         string $shippingPhone,
         string $shippingAddress,
         float $shippingFee = 0.0,
-        ?string $note = null
+        ?string $note = null,
+        ?string $voucherCode = null,
+        float $discountAmount = 0.0
     ): object {
         return $this->executeWithErrorMapping(function () use (
             $userId,
@@ -71,10 +74,12 @@ class TechShopProcedureGateway
             $shippingPhone,
             $shippingAddress,
             $shippingFee,
-            $note
+            $note,
+            $voucherCode,
+            $discountAmount
         ): object {
             $rows = DB::select(
-                'EXEC dbo.usp_CreateOrder ?, ?, ?, ?, ?, ?, ?',
+                'EXEC dbo.usp_CreateOrder ?, ?, ?, ?, ?, ?, ?, ?, ?',
                 [
                     $userId,
                     $paymentMethod,
@@ -83,6 +88,8 @@ class TechShopProcedureGateway
                     trim($shippingAddress),
                     $shippingFee,
                     $note !== null && trim($note) !== '' ? trim($note) : null,
+                    $voucherCode !== null && trim($voucherCode) !== '' ? trim($voucherCode) : null,
+                    $discountAmount,
                 ]
             );
 

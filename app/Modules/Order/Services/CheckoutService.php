@@ -39,6 +39,20 @@ class CheckoutService
     public function checkout(int $userId, array $data): array
     {
         if ($this->procedureGateway->isEnabled()) {
+            $voucherCode = $data['voucher_code'] ?? null;
+            $discountAmount = 0.0;
+
+            if (!empty($voucherCode)) {
+                $cart = $this->cartRepository->findActiveByUserId($userId);
+                if ($cart) {
+                    $previewSubtotal = $this->cartRepository->getItemsWithDetails((int) $cart->id)
+                        ->sum(fn ($item) => ((float) ($item->sale_price ?? $item->price)) * (int) $item->quantity);
+                    $voucher = $this->voucherService->resolve($userId, $voucherCode, (float) $previewSubtotal, false);
+                    $voucherCode = $voucher['code'];
+                    $discountAmount = (float) $voucher['discount_amount'];
+                }
+            }
+
             $result = $this->procedureGateway->createOrder(
                 $userId,
                 (string) $data['payment_method'],
@@ -46,21 +60,49 @@ class CheckoutService
                 (string) $data['phone'],
                 (string) $data['address'],
                 (float) ($data['shipping_fee'] ?? 0.0),
-                $data['note'] ?? null
+                $data['note'] ?? null,
+                $voucherCode,
+                $discountAmount
             );
 
+            $orderId = (int) $result->OrderId;
             $orderNumber = (string) $result->OrderNumber;
             $totalAmount = (float) $result->TotalAmount;
             $paymentMethod = (string) $result->PaymentMethod;
 
+            $items = $this->orderRepository->getOrderItems($orderId)->map(fn ($item) => [
+                'order_id' => (string) $item->order_id,
+                'variant_id' => $item->variant_id !== null ? (string) $item->variant_id : null,
+                'product_name' => $item->product_name,
+                'variant_name' => $item->variant_name,
+                'sku' => $item->sku,
+                'unit_price' => (float) $item->unit_price,
+                'quantity' => (int) $item->quantity,
+                'subtotal' => (float) $item->subtotal,
+            ])->all();
+
             return [
-                'order_id' => (string) $result->OrderId,
+                'order_id' => (string) $orderId,
                 'order_number' => $orderNumber,
                 'status' => (string) $result->OrderStatus,
                 'subtotal' => (float) $result->Subtotal,
+                'voucher_code' => $voucherCode,
+                'discount_amount' => (float) $result->DiscountAmount,
                 'shipping_fee' => (float) $result->ShippingFee,
                 'total_amount' => $totalAmount,
                 'payment_method' => $paymentMethod,
+                'payment_expires_at' => null,
+                'shipping_address' => json_decode((string) $result->ShippingAddressSnapshot, true),
+                'items' => $items,
+                'payment' => [
+                    'id' => (string) $result->PaymentId,
+                    'order_id' => (string) $orderId,
+                    'method' => $paymentMethod,
+                    'status' => (string) $result->PaymentStatus,
+                    'amount' => $totalAmount,
+                    'paid_at' => null,
+                ],
+                'payment_url' => null,
                 'payment_instructions' => $paymentMethod === 'VietQR'
                     ? $this->vietQrService->buildInstructions($orderNumber, $totalAmount)
                     : null,

@@ -1,47 +1,54 @@
 /* ============================================================================
    TechShop Database - Microsoft SQL Server (T-SQL)
    File: 05_triggers/trg_Orders_LogStatusChange.sql
-   Mục đích: Tự động ghi Audit Log vào OrderStatusHistories mỗi khi Orders
-             được INSERT mới hoặc UPDATE thay đổi cột Status.
+   Mục đích: Tự động ghi lịch sử khởi tạo hoặc thay đổi trạng thái đơn hàng
+             vào bảng dbo.order_status_histories (dạng set-based).
    ============================================================================ */
 
 USE TechShopDB;
 GO
 
 CREATE OR ALTER TRIGGER dbo.trg_Orders_LogStatusChange
-ON dbo.Orders
+ON dbo.orders
 AFTER INSERT, UPDATE
 AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- Trường hợp 1: Đơn hàng mới được tạo (INSERT)
+    -- 1. Khi tạo đơn hàng mới (INSERT)
     IF NOT EXISTS (SELECT 1 FROM deleted)
     BEGIN
-        INSERT INTO dbo.OrderStatusHistories (OrderId, FromStatus, ToStatus, Note, ChangedAt)
+        INSERT INTO dbo.order_status_histories
+            (order_id, actor_user_id, from_status, to_status, action, reason, created_at)
         SELECT
-            i.OrderId,
+            i.id,
+            i.user_id,
             NULL,
-            i.Status,
+            i.status,
+            N'order_created',
             N'Khởi tạo đơn hàng mới',
             SYSUTCDATETIME()
         FROM inserted AS i;
+
         RETURN;
     END
 
-    -- Trường hợp 2: Cập nhật đơn hàng có thay đổi cột Status (UPDATE)
-    IF UPDATE(Status)
+    -- 2. Khi cập nhật trạng thái đơn hàng (UPDATE có thay đổi cột status)
+    IF UPDATE(status)
     BEGIN
-        INSERT INTO dbo.OrderStatusHistories (OrderId, FromStatus, ToStatus, Note, ChangedAt)
+        INSERT INTO dbo.order_status_histories
+            (order_id, actor_user_id, from_status, to_status, action, reason, created_at)
         SELECT
-            i.OrderId,
-            d.Status,
-            i.Status,
-            i.Note,
+            i.id,
+            NULL,
+            d.status,
+            i.status,
+            CASE WHEN i.status = N'Cancelled' THEN N'order_cancelled' ELSE N'status_updated' END,
+            CASE WHEN i.status = N'Cancelled' THEN i.note ELSE N'Chuyển trạng thái đơn hàng' END,
             SYSUTCDATETIME()
         FROM inserted AS i
-        INNER JOIN deleted AS d ON d.OrderId = i.OrderId
-        WHERE i.Status <> d.Status;
+        INNER JOIN deleted AS d ON d.id = i.id
+        WHERE ISNULL(d.status, N'') <> ISNULL(i.status, N'');
     END
 END;
 GO

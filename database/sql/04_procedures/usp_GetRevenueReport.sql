@@ -1,16 +1,16 @@
 /* ============================================================================
    TechShop Database - Microsoft SQL Server (T-SQL)
    File: 04_procedures/usp_GetRevenueReport.sql
-   Mục đích: Thống kê số lượng đơn hàng, sản lượng bán và doanh thu đã thanh toán
-             theo khoảng thời gian, nhóm theo Danh mục và Nhãn hàng.
+   Mục đích: Thống kê doanh thu đã thanh toán trong khoảng thời gian theo
+             danh mục và thương hiệu từ View dbo.vw_RevenueSummary.
    ============================================================================ */
 
 USE TechShopDB;
 GO
 
 CREATE OR ALTER PROCEDURE dbo.usp_GetRevenueReport
-    @FromDate DATE = NULL,
-    @ToDate   DATE = NULL
+    @from_date DATE = NULL,
+    @to_date   DATE = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -22,8 +22,8 @@ BEGIN
         SUM(UnitsSold)      AS TotalUnitsSold,
         SUM(GrossRevenue)   AS TotalRevenue
     FROM dbo.vw_RevenueSummary
-    WHERE (@FromDate IS NULL OR RevenueDate >= @FromDate)
-      AND (@ToDate   IS NULL OR RevenueDate <= @ToDate)
+    WHERE (@from_date IS NULL OR RevenueDate >= @from_date)
+      AND (@to_date   IS NULL OR RevenueDate <= @to_date)
     GROUP BY CategoryName, BrandName
     ORDER BY TotalRevenue DESC;
 END;

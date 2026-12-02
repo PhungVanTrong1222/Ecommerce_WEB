@@ -1,8 +1,8 @@
 /* ============================================================================
    TechShop Database - Microsoft SQL Server (T-SQL)
    File: 03_views/vw_RevenueSummary.sql
-   Mục đích: Thống kê doanh thu theo ngày, danh mục và nhãn hàng đối với
-             các đơn hàng đã thanh toán thành công (Payments.Status = 'Paid')
+   Mục đích: Thống kê doanh thu theo ngày, danh mục và thương hiệu đối với
+             các đơn hàng đã thanh toán thành công (payments.status = 'Paid')
              và không bị hủy.
    ============================================================================ */
 
@@ -12,23 +12,22 @@ GO
 CREATE OR ALTER VIEW dbo.vw_RevenueSummary
 AS
 SELECT
-    CAST(p.PaidAt AS DATE)             AS RevenueDate,
-    ISNULL(c.Name, N'(Đã ngừng bán)')  AS CategoryName,
-    ISNULL(b.Name, N'(Đã ngừng bán)')  AS BrandName,
-    COUNT(DISTINCT o.OrderId)          AS PaidOrderCount,
-    SUM(oi.Quantity)                   AS UnitsSold,
-    SUM(oi.Subtotal)                   AS GrossRevenue
-FROM dbo.Orders AS o
-INNER JOIN dbo.Payments        AS p  ON p.OrderId    = o.OrderId
-INNER JOIN dbo.OrderItems      AS oi ON oi.OrderId   = o.OrderId
-LEFT  JOIN dbo.ProductVariants AS pv ON pv.VariantId = oi.VariantId
-LEFT  JOIN dbo.Products        AS pr ON pr.ProductId = pv.ProductId
-LEFT  JOIN dbo.Categories      AS c  ON c.CategoryId = pr.CategoryId
-LEFT  JOIN dbo.Brands          AS b  ON b.BrandId    = pr.BrandId
-WHERE o.Status <> N'Cancelled'
-  AND p.Status = N'Paid'
+    CAST(p.paid_at AS DATE)              AS RevenueDate,
+    ISNULL(c.name, N'(Đã ngừng bán)')    AS CategoryName,
+    ISNULL(pr.brand, N'(Không rõ)')      AS BrandName,
+    COUNT(DISTINCT o.id)                 AS PaidOrderCount,
+    SUM(oi.quantity)                     AS UnitsSold,
+    SUM(oi.subtotal)                     AS GrossRevenue
+FROM dbo.orders AS o
+INNER JOIN dbo.payments         AS p  ON p.order_id   = o.id
+INNER JOIN dbo.order_items      AS oi ON oi.order_id  = o.id
+LEFT  JOIN dbo.product_variants AS pv ON pv.id        = oi.variant_id
+LEFT  JOIN dbo.products         AS pr ON pr.id        = pv.product_id
+LEFT  JOIN dbo.categories       AS c  ON c.id         = pr.category_id
+WHERE o.status <> N'Cancelled'
+  AND p.status = N'Paid'
 GROUP BY
-    CAST(p.PaidAt AS DATE),
-    ISNULL(c.Name, N'(Đã ngừng bán)'),
-    ISNULL(b.Name, N'(Đã ngừng bán)');
+    CAST(p.paid_at AS DATE),
+    ISNULL(c.name, N'(Đã ngừng bán)'),
+    ISNULL(pr.brand, N'(Không rõ)');
 GO

@@ -7,9 +7,9 @@
 USE TechShopDB;
 GO
 
--- TIỀN ĐIỀU KIỆN: Đặt tồn kho VariantId = 2 về đúng 1 chiếc
-UPDATE dbo.Inventory SET Quantity = 1, UpdatedAt = SYSUTCDATETIME() WHERE VariantId = 2;
-SELECT VariantId, Quantity FROM dbo.Inventory WHERE VariantId = 2;
+-- TIỀN ĐIỀU KIỆN: Đặt tồn kho variant_id = 2 về đúng 1 chiếc
+UPDATE dbo.inventory SET quantity = 1, updated_at = SYSUTCDATETIME() WHERE variant_id = 2;
+SELECT variant_id, quantity FROM dbo.inventory WHERE variant_id = 2;
 GO
 
 /* ============================================================================
@@ -19,11 +19,11 @@ GO
 /*
 SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
 BEGIN TRANSACTION;
-    DECLARE @QtyA INT;
-    SELECT @QtyA = Quantity FROM dbo.Inventory WHERE VariantId = 2; -- t2: đọc được 1
-    SELECT N'Session A read' AS Step, @QtyA AS QtyRead;
+    DECLARE @qty_a INT;
+    SELECT @qty_a = quantity FROM dbo.inventory WHERE variant_id = 2; -- t2: đọc được 1
+    SELECT N'Session A read' AS Step, @qty_a AS QtyRead;
     -- (Dừng ở đây -> chuyển Session B chạy t3 -> xong quay lại chạy t4 bên dưới)
-    UPDATE dbo.Inventory SET Quantity = @QtyA - 1 WHERE VariantId = 2; -- t4: ghi 0
+    UPDATE dbo.inventory SET quantity = @qty_a - 1 WHERE variant_id = 2; -- t4: ghi 0
 COMMIT TRANSACTION;
 */
 
@@ -31,28 +31,28 @@ COMMIT TRANSACTION;
 /*
 SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
 BEGIN TRANSACTION;
-    DECLARE @QtyB INT;
-    SELECT @QtyB = Quantity FROM dbo.Inventory WHERE VariantId = 2; -- t3: cũng đọc được 1!
-    SELECT N'Session B read' AS Step, @QtyB AS QtyRead;
+    DECLARE @qty_b INT;
+    SELECT @qty_b = quantity FROM dbo.inventory WHERE variant_id = 2; -- t3: cũng đọc được 1!
+    SELECT N'Session B read' AS Step, @qty_b AS QtyRead;
     -- (Chờ A COMMIT ở t4 rồi chạy tiếp t5)
-    UPDATE dbo.Inventory SET Quantity = @QtyB - 1 WHERE VariantId = 2; -- t5: ghi đè 0 (Overselling!)
+    UPDATE dbo.inventory SET quantity = @qty_b - 1 WHERE variant_id = 2; -- t5: ghi đè 0 (Overselling!)
 COMMIT TRANSACTION;
 */
 
 /* ============================================================================
    PHẦN B: KHẮC PHỤC BẰNG ATOMIC UPDATE (trong dbo.usp_CreateOrder)
    ============================================================================ */
-UPDATE dbo.Inventory SET Quantity = 1, UpdatedAt = SYSUTCDATETIME() WHERE VariantId = 2;
-DELETE FROM dbo.CartItems WHERE UserId = 3;
-INSERT INTO dbo.CartItems (UserId, VariantId, Quantity) VALUES (3, 2, 1);
+UPDATE dbo.inventory SET quantity = 1, updated_at = SYSUTCDATETIME() WHERE variant_id = 2;
+DELETE FROM dbo.cart_items WHERE cart_id = 2;
+INSERT INTO dbo.cart_items (cart_id, variant_id, quantity) VALUES (2, 2, 1);
 GO
 
--- [SESSION A] — Trừ kho nguyên tử và giữ khóa 5 giây để dễ quan sát Blocking bằng DMV
+-- [SESSION A] — Trừ kho nguyên tử và giữ khóa 5 giây để quan sát Blocking qua DMV
 /*
 BEGIN TRANSACTION;
-    UPDATE dbo.Inventory
-    SET Quantity = Quantity - 1, UpdatedAt = SYSUTCDATETIME()
-    WHERE VariantId = 2 AND Quantity >= 1;
+    UPDATE dbo.inventory
+    SET quantity = quantity - 1, updated_at = SYSUTCDATETIME()
+    WHERE variant_id = 2 AND quantity >= 1;
     SELECT N'Session A affected' AS Step, @@ROWCOUNT AS RowsUpdated; -- = 1
     WAITFOR DELAY '00:00:05';
 COMMIT TRANSACTION;
@@ -61,11 +61,11 @@ COMMIT TRANSACTION;
 -- [SESSION B] — Chạy NGAY trong lúc Session A đang WAITFOR DELAY:
 /*
 EXEC dbo.usp_CreateOrder
-    @UserId = 3, @PaymentMethod = N'COD',
-    @ShippingName = N'Lê Hoàng Nam', @ShippingPhone = N'0903000003',
-    @ShippingAddress = N'45 Võ Văn Tần, Quận 3, TP.HCM',
-    @ShippingFee = 0;
--- Kết quả: B bị BLOCK chờ A COMMIT, sau đó Quantity = 0 -> báo lỗi 50007 (hết tồn kho).
+    @user_id = 3, @payment_method = N'COD',
+    @shipping_name = N'Lê Hoàng Nam', @shipping_phone = N'0903000003',
+    @shipping_address = N'45 Võ Văn Tần, Quận 3, TP.HCM',
+    @shipping_fee = 0;
+-- Kết quả: B bị BLOCK chờ A COMMIT, sau đó quantity = 0 -> báo lỗi 50007 (hết tồn kho).
 */
 
 -- [TAB 3 - DMV QUAN SÁT LOCK & BLOCKING TRONG LÚC A ĐANG DELAY]
